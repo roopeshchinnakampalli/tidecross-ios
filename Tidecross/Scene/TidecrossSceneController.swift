@@ -50,6 +50,8 @@ final class TidecrossSceneController {
 
     init() {
         cameraEntity.camera.fieldOfViewInDegrees = 56
+        cameraEntity.camera.near = 0.1
+        cameraEntity.camera.far = 900
         rootEntity.addChild(cameraEntity)
 
         sunLight.light.intensity = 2200
