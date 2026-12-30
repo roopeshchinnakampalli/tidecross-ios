@@ -267,16 +267,18 @@ struct SettingsSheetView: View {
     @State private var confirmReset = false
 
     var body: some View {
+        @Bindable var store = vm.store
+
         NavigationStack {
             Form {
                 Section("Audio & Haptics") {
-                    Toggle("Music", isOn: $vm.store.profile.musicEnabled)
-                    Toggle("Sound Effects", isOn: $vm.store.profile.sfxEnabled)
-                    Toggle("Haptic Feedback", isOn: $vm.store.profile.hapticsEnabled)
+                    Toggle("Music", isOn: $store.profile.musicEnabled)
+                    Toggle("Sound Effects", isOn: $store.profile.sfxEnabled)
+                    Toggle("Haptic Feedback", isOn: $store.profile.hapticsEnabled)
                 }
 
                 Section("Controls") {
-                    Picker("Steering Style", selection: $vm.store.profile.steeringMode) {
+                    Picker("Steering Style", selection: $store.profile.steeringMode) {
                         ForEach(SteeringMode.allCases) { mode in
                             Text(mode.title).tag(mode)
                         }
@@ -285,10 +287,10 @@ struct SettingsSheetView: View {
                         HStack {
                             Text("Steering Sensitivity")
                             Spacer()
-                            Text("\(Int((vm.store.profile.steeringSensitivity * 100).rounded()))%")
+                            Text("\(Int((store.profile.steeringSensitivity * 100).rounded()))%")
                                 .foregroundStyle(.secondary)
                         }
-                        Slider(value: $vm.store.profile.steeringSensitivity, in: 0.6...1.6, step: 0.1)
+                        Slider(value: $store.profile.steeringSensitivity, in: 0.6...1.6, step: 0.1)
                     }
                 }
 
