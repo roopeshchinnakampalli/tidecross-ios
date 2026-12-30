@@ -217,7 +217,7 @@ struct GarageOverlayView: View {
                 ArcadeStatBar(label: "ARMOR", value: bike.effectiveWeight(upgrades: upgrades), startHex: 0xF59E0B, endHex: 0xFDE047)
             }
 
-            // 3 Side-by-Side Glossy Beveled Upgrade Cards (Engine, Handling, Frame Lv 1-5)
+            // 3 Side-by-Side Glossy Beveled Upgrade Cards with Level Pips (Engine, Handling, Frame Lv 1-5)
             HStack(spacing: 8) {
                 ForEach(UpgradeCategory.allCases) { category in
                     let lvl = upgrades.level(for: category)
@@ -227,35 +227,40 @@ struct GarageOverlayView: View {
                     Button {
                         vm.upgradeDisplayedBike(category)
                     } label: {
-                        VStack(spacing: 3) {
+                        VStack(spacing: 4) {
                             HStack(spacing: 4) {
                                 Image(systemName: category.icon)
                                     .font(.system(size: 11, weight: .black))
                                     .foregroundStyle(canBuy ? Color(hex: 0xFEF08A) : Color(hex: 0x7DD3FC))
                                 Text(category.title.uppercased())
-                                    .font(.system(size: 10.5, weight: .black, design: .rounded))
+                                    .font(.system(size: 10, weight: .black, design: .rounded))
                                     .lineLimit(1)
                                     .minimumScaleFactor(0.75)
                             }
-                            Text("Lv.\(lvl)/\(BikeUpgrades.maxLevel)")
-                                .font(.system(size: 11, weight: .heavy, design: .rounded))
-                                .foregroundStyle(Color(hex: 0x5EEAD4))
-                                .lineLimit(1)
+
+                            // Crisp 5-level pip indicator bar
+                            HStack(spacing: 3) {
+                                ForEach(1...BikeUpgrades.maxLevel, id: \.self) { step in
+                                    Capsule()
+                                        .fill(step <= lvl ? Color(hex: 0x22F5FF) : .white.opacity(0.2))
+                                        .frame(width: 10, height: 4)
+                                }
+                            }
 
                             if let cost {
                                 HStack(spacing: 3) {
                                     Image(systemName: "diamond.fill")
-                                        .font(.system(size: 9))
-                                        .foregroundStyle(Color(hex: 0x38F2E6))
+                                        .font(.system(size: 8.5))
+                                        .foregroundStyle(Color(hex: 0x22F5FF))
                                     Text("\(cost)")
                                         .font(.system(size: 11, weight: .black, design: .rounded))
                                         .monospacedDigit()
                                         .lineLimit(1)
                                 }
-                                .foregroundStyle(canBuy ? .white : .white.opacity(0.5))
+                                .foregroundStyle(canBuy ? .white : .white.opacity(0.45))
                             } else {
-                                Text("MAXED!")
-                                    .font(.system(size: 10.5, weight: .black, design: .rounded))
+                                Text("MAX")
+                                    .font(.system(size: 10, weight: .black, design: .rounded))
                                     .foregroundStyle(Color(hex: 0xFACC15))
                             }
                         }
@@ -265,19 +270,19 @@ struct GarageOverlayView: View {
                     }
                     .buttonStyle(
                         ArcadeBevelButtonStyle(
-                            topColor: canBuy ? Color(hex: 0x14B8A6) : Color(hex: 0x263B59),
-                            bottomColor: canBuy ? Color(hex: 0x0F766E) : Color(hex: 0x172740),
-                            lipColor: canBuy ? Color(hex: 0x064E3B) : Color(hex: 0x0B1526),
-                            borderColor: canBuy ? Color(hex: 0x5EEAD4) : Color(hex: 0x334E73),
-                            cornerRadius: 14,
-                            lipHeight: 4
+                            topColor: canBuy ? Color(hex: 0x14B8A6) : Color(hex: 0x1E3554),
+                            bottomColor: canBuy ? Color(hex: 0x0F766E) : Color(hex: 0x122238),
+                            lipColor: canBuy ? Color(hex: 0x064E3B) : Color(hex: 0x091322),
+                            borderColor: canBuy ? Color(hex: 0x5EEAD4) : .white.opacity(0.18),
+                            cornerRadius: 13,
+                            lipHeight: 3.5
                         )
                     )
                     .disabled(!canBuy)
                 }
             }
 
-            // Full-Width Juicy Primary CTA (RIDE NOW / EQUIP / UNLOCK)
+            // Full-Width Juicy Primary CTA (RACE NOW / EQUIP / UNLOCK)
             Button {
                 if isEquipped {
                     vm.startRace()
@@ -292,40 +297,34 @@ struct GarageOverlayView: View {
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                     Image(systemName: isEquipped ? "play.fill" : (isUnlocked ? "checkmark.circle.fill" : "diamond.fill"))
-                        .font(.system(size: 16, weight: .black))
+                        .font(.system(size: 15, weight: .black))
                 }
                 .foregroundStyle(.white)
                 .shadow(color: .black.opacity(0.3), radius: 1, y: 1.5)
                 .frame(maxWidth: .infinity)
-                .frame(height: 50)
+                .frame(height: 48)
             }
             .buttonStyle(
                 ArcadeBevelButtonStyle(
                     topColor: primaryTopColor,
                     bottomColor: primaryBottomColor,
                     lipColor: primaryLipColor,
-                    borderColor: primaryButtonEnabled ? Color(hex: 0xFACC15) : Color(hex: 0x334155),
-                    cornerRadius: 16,
-                    lipHeight: 5
+                    borderColor: primaryButtonEnabled ? Color(hex: 0xFEF08A) : Color(hex: 0x334155),
+                    cornerRadius: 15,
+                    lipHeight: 4.5
                 )
             )
             .disabled(!primaryButtonEnabled)
-            .padding(.bottom, 3)
+            .padding(.bottom, 2)
         }
-        .padding(16)
+        .padding(14)
         .background(
             RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [Color(hex: 0x163459).opacity(0.95), Color(hex: 0x0B1B33).opacity(0.97)],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                )
+                .fill(Color(hex: 0x0D223D).opacity(0.94))
         )
         .overlay(
             RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .stroke(Color(hex: 0x67E8F9).opacity(0.65), lineWidth: 2.5)
+                .stroke(.white.opacity(0.24), lineWidth: 1.5)
         )
         .shadow(color: .black.opacity(0.42), radius: 14, y: 6)
     }
@@ -335,30 +334,30 @@ struct GarageOverlayView: View {
     }
 
     private var primaryButtonTitle: String {
-        if isEquipped { return "RACE NOW!" }
+        if isEquipped { return "RACE NOW" }
         if isUnlocked { return "EQUIP \(bike.name.uppercased())" }
         let need = bike.price - points
-        if need <= 0 { return "UNLOCK FOR \(bike.price.formatted()) PTS" }
-        return "NEED \(need.formatted()) MORE PTS"
+        if need <= 0 { return "UNLOCK • \(bike.price.formatted())" }
+        return "NEED \(need.formatted()) MORE"
     }
 
     private var primaryTopColor: Color {
         if !primaryButtonEnabled { return Color(hex: 0x475569) }
-        if isEquipped { return Color(hex: 0x84E12C) }
+        if isEquipped { return Color(hex: 0x7FE32A) }
         if isUnlocked { return Color(hex: 0x38BDF8) }
         return Color(hex: 0xFFE45E)
     }
 
     private var primaryBottomColor: Color {
         if !primaryButtonEnabled { return Color(hex: 0x334155) }
-        if isEquipped { return Color(hex: 0x22A82E) }
+        if isEquipped { return Color(hex: 0x1FA62C) }
         if isUnlocked { return Color(hex: 0x0284C7) }
         return Color(hex: 0xF59E0B)
     }
 
     private var primaryLipColor: Color {
         if !primaryButtonEnabled { return Color(hex: 0x1E293B) }
-        if isEquipped { return Color(hex: 0x146B1E) }
+        if isEquipped { return Color(hex: 0x11631A) }
         if isUnlocked { return Color(hex: 0x075985) }
         return Color(hex: 0xB45309)
     }
@@ -370,37 +369,43 @@ private struct ArcadeStatBar: View {
     let startHex: UInt32
     let endHex: UInt32
 
+    private var filledSegments: Int {
+        max(1, min(10, Int((value / 10.0).rounded())))
+    }
+
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
             Text(label)
-                .font(.system(size: 11, weight: .black, design: .rounded))
+                .font(.system(size: 10.5, weight: .black, design: .rounded))
                 .foregroundStyle(Color(hex: 0xBAE6FD))
-                .frame(width: 68, alignment: .leading)
+                .frame(width: 64, alignment: .leading)
                 .lineLimit(1)
 
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule()
-                        .fill(Color(hex: 0x091426))
-                        .overlay(Capsule().stroke(.white.opacity(0.18), lineWidth: 1))
-                    Capsule()
+            HStack(spacing: 3) {
+                ForEach(0..<10, id: \.self) { idx in
+                    RoundedRectangle(cornerRadius: 3, style: .continuous)
                         .fill(
-                            LinearGradient(
-                                colors: [Color(hex: startHex), Color(hex: endHex)],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            )
+                            idx < filledSegments
+                                ? LinearGradient(
+                                    colors: [Color(hex: startHex), Color(hex: endHex)],
+                                    startPoint: .leading,
+                                    endPoint: .trailing
+                                )
+                                : LinearGradient(
+                                    colors: [Color.white.opacity(0.12), Color.white.opacity(0.12)],
+                                    startPoint: .leading,
+                                    endPoint: .trailing
+                                )
                         )
-                        .frame(width: max(8, geo.size.width * CGFloat(min(1, max(0, value / 100)))))
+                        .frame(height: 8)
                 }
             }
-            .frame(height: 10)
 
             Text("\(Int(value.rounded()))")
-                .font(.system(size: 12, weight: .black, design: .rounded))
+                .font(.system(size: 11.5, weight: .black, design: .rounded))
                 .monospacedDigit()
                 .foregroundStyle(.white)
-                .frame(width: 28, alignment: .trailing)
+                .frame(width: 26, alignment: .trailing)
         }
     }
 }
