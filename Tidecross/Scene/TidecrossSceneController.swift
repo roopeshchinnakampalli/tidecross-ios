@@ -17,6 +17,7 @@ final class TidecrossSceneController {
 
     private let sunLight = DirectionalLight()
     private let fillLight = DirectionalLight()
+    private let rimLight = DirectionalLight()
     private let worldContainer = Entity()
     private let homeHeroContainer = Entity()
     private let garageContainer = Entity()
@@ -36,15 +37,16 @@ final class TidecrossSceneController {
     private var riderLeans: [Float] = []
     private var itemEntities: [(item: CourseItem, entity: Entity)] = []
 
-    // Pooled golden sand & turquoise splash particles
-    private struct SprayDot {
+    // Pooled soft feathered translucent sand-dust & water-mist spray quads
+    private struct SprayPuff {
         let entity: ModelEntity
         var vel: SIMD3<Float>
         var life: Float
         var maxLife: Float
+        var baseScale: Float
     }
-    private var sandSprayPool: [SprayDot] = []
-    private var waterSprayPool: [SprayDot] = []
+    private var sandSprayPool: [SprayPuff] = []
+    private var waterSprayPool: [SprayPuff] = []
     private var sandSprayCursor = 0
     private var waterSprayCursor = 0
 
@@ -56,24 +58,30 @@ final class TidecrossSceneController {
     var isPortrait: Bool = true
 
     init() {
-        cameraEntity.camera.fieldOfViewInDegrees = 56
+        cameraEntity.camera.fieldOfViewInDegrees = 58
         cameraEntity.camera.near = 0.1
-        cameraEntity.camera.far = 1100
+        cameraEntity.camera.far = 1200
         rootEntity.addChild(cameraEntity)
 
-        // Warm golden coastal key light
-        sunLight.light.intensity = 2800
-        sunLight.light.color = UIColor(hex: 0xFFF4D4)
-        sunLight.orientation = simd_quatf(angle: -0.78, axis: SIMD3<Float>(1, 0, 0))
-            * simd_quatf(angle: 0.42, axis: SIMD3<Float>(0, 1, 0))
+        // 3-Point Coastal Lighting Rig: Warm Sun Key + Cool Sky Fill + Crisp Rim Highlight
+        sunLight.light.intensity = 3100
+        sunLight.light.color = UIColor(hex: 0xFFF4D6)
+        sunLight.orientation = simd_quatf(angle: -0.76, axis: SIMD3<Float>(1, 0, 0))
+            * simd_quatf(angle: 0.48, axis: SIMD3<Float>(0, 1, 0))
         rootEntity.addChild(sunLight)
 
-        // Soft sky-turquoise fill light so shaded sides stay vivid and colorful
-        fillLight.light.intensity = 1150
-        fillLight.light.color = UIColor(hex: 0xB8F3FF)
-        fillLight.orientation = simd_quatf(angle: -0.45, axis: SIMD3<Float>(1, 0, 0))
-            * simd_quatf(angle: -2.4, axis: SIMD3<Float>(0, 1, 0))
+        fillLight.light.intensity = 1250
+        fillLight.light.color = UIColor(hex: 0xA8EEFF)
+        fillLight.orientation = simd_quatf(angle: -0.42, axis: SIMD3<Float>(1, 0, 0))
+            * simd_quatf(angle: -2.2, axis: SIMD3<Float>(0, 1, 0))
         rootEntity.addChild(fillLight)
+
+        // Back-rim light catches the glossy clearcoat bike fairings, helmet, chrome exhausts & cliffs!
+        rimLight.light.intensity = 1050
+        rimLight.light.color = UIColor(hex: 0xFFFBEB)
+        rimLight.orientation = simd_quatf(angle: -0.35, axis: SIMD3<Float>(1, 0, 0))
+            * simd_quatf(angle: 2.85, axis: SIMD3<Float>(0, 1, 0))
+        rootEntity.addChild(rimLight)
 
         rootEntity.addChild(worldContainer)
         rootEntity.addChild(homeHeroContainer)
@@ -101,31 +109,46 @@ final class TidecrossSceneController {
         itemEntities.removeAll()
         foamEntities.removeAll()
 
-        // Track-tuned coastal sunlight
         sunLight.light.color = UIColor(hex: track.sunHex)
-        sunLight.light.intensity = track.isNight ? 1550 : 2900
-        fillLight.light.intensity = track.isNight ? 850 : 1200
+        sunLight.light.intensity = track.isNight ? 1650 : 3100
+        fillLight.light.intensity = track.isNight ? 900 : 1250
 
-        // 1. Vast tiled shimmering turquoise ocean plane (explicit +Y CCW winding & repeating UVs)
+        // 1. Vast sparkling deep turquoise ocean plane (repeating caustic wave UVs)
         var seaMat = PhysicallyBasedMaterial()
         if let seaTex = ProceduralTextures.seaTexture(seaHex: track.seaHex) {
             seaMat.baseColor = .init(tint: .white, texture: .init(seaTex))
         } else {
             seaMat.baseColor = .init(tint: UIColor(hex: track.seaHex))
         }
-        seaMat.roughness = .init(floatLiteral: 0.22)
-        seaMat.metallic = .init(floatLiteral: 0.05)
+        seaMat.roughness = .init(floatLiteral: 0.16)
+        seaMat.metallic = .init(floatLiteral: 0.08)
+        seaMat.clearcoat = .init(floatLiteral: 0.85)
+        seaMat.clearcoatRoughness = .init(floatLiteral: 0.12)
 
-        let oceanMesh = Self.buildTiledOceanMesh(width: 1100, length: course.length + 700, tilesX: 44, tilesZ: 92)
+        let oceanMesh = Self.buildTiledOceanMesh(width: 1200, length: course.length + 750, tilesX: 48, tilesZ: 96)
         let seaPlane = ModelEntity(mesh: oceanMesh, materials: [seaMat])
         seaPlane.position = SIMD3<Float>(0, CourseMath.seaLevel, -(course.length * 0.5) - 60)
         worldContainer.addChild(seaPlane)
         seaPlaneEntity = seaPlane
 
-        // 2. Wet golden-amber outer sandbar edge + textured dry golden inner sandbar (verified +Y winding!)
+        // 2. Bright crystal-turquoise shallow lagoon shelf hugging both sides of the sandbar
+        var shallowMat = PhysicallyBasedMaterial()
+        shallowMat.baseColor = .init(tint: UIColor(hex: track.isNight ? 0x168E9B : 0x2CE0DF))
+        shallowMat.roughness = .init(floatLiteral: 0.14)
+        shallowMat.blending = .transparent(opacity: .init(floatLiteral: 0.58))
+        for side: Float in [-1, 1] {
+            let shallow = ModelEntity(
+                mesh: MeshLibrary.buildShoreRibbonMesh(course: course, side: side, innerOffset: 0.2, width: 9.5, y: -0.26, uvTile: 22),
+                materials: [shallowMat]
+            )
+            worldContainer.addChild(shallow)
+        }
+
+        // 3. Sloped wet golden-amber shoreline embankment + 1024px organic crowned dry sandbar!
         var wetMat = PhysicallyBasedMaterial()
         wetMat.baseColor = .init(tint: UIColor(hex: track.wetSandHex))
-        wetMat.roughness = .init(floatLiteral: 0.26)
+        wetMat.roughness = .init(floatLiteral: 0.22)
+        wetMat.clearcoat = .init(floatLiteral: 0.45)
         let wetSand = ModelEntity(mesh: MeshLibrary.buildSandbarMesh(course: course, innerOnly: false), materials: [wetMat])
         worldContainer.addChild(wetSand)
 
@@ -135,40 +158,40 @@ final class TidecrossSceneController {
         } else {
             dryMat.baseColor = .init(tint: UIColor(hex: track.sandHex))
         }
-        dryMat.roughness = .init(floatLiteral: 0.82)
+        dryMat.roughness = .init(floatLiteral: 0.84)
         let drySand = ModelEntity(mesh: MeshLibrary.buildSandbarMesh(course: course, innerOnly: true), materials: [dryMat])
         worldContainer.addChild(drySand)
 
-        // 3. Crisp bright white seafoam ribbons lapping both edges of the curving sandbar
-        var foamMat = PhysicallyBasedMaterial()
-        if let foamTex = ProceduralTextures.foamTexture {
-            foamMat.baseColor = .init(tint: .white, texture: .init(foamTex))
-            foamMat.blending = .transparent(opacity: .init(floatLiteral: 0.92))
-        } else {
-            foamMat.baseColor = .init(tint: .white)
-        }
-        foamMat.roughness = .init(floatLiteral: 0.4)
+        // 4. Feathered frothy translucent white seafoam waves (using true grayscale opacity mask!)
+        let foamMat = MeshLibrary.softTransparentMaterial(
+            color: UIColor(hex: 0xFFFFFF),
+            opacityScale: 0.88,
+            mask: ProceduralTextures.foamOpacityMask
+        )
         for side: Float in [-1, 1] {
-            let strip = ModelEntity(mesh: MeshLibrary.buildFoamStripMesh(course: course, side: side), materials: [foamMat])
+            let strip = ModelEntity(
+                mesh: MeshLibrary.buildShoreRibbonMesh(course: course, side: side, innerOffset: 0.6, width: 3.4, y: -0.17, uvTile: 12),
+                materials: [foamMat]
+            )
             worldContainer.addChild(strip)
             foamEntities.append(strip)
         }
 
-        // 4. Stylized coastal cliffs, palm trees, beach surfboards & clouds for rich depth and speed parallax
+        // 5. Sculpted faceted cliffs, palms, surfboards, coastal racing flags & curve chevrons
         populateCoastalScenery(track: track, course: course)
 
-        // 5. Iconic tall red-and-white striped Lighthouse & checkered Finish Arch
+        // 6. Iconic red-and-white striped Lighthouse & checkered Finish Arch
         let lighthouse = MeshLibrary.buildLighthouse(track: track)
         lighthouse.position = course.worldPosition(d: course.length + 22, lateral: 0, elevation: -0.25)
         worldContainer.addChild(lighthouse)
 
-        // Also place a closer scenic coastal headland lighthouse silhouette on Home screen horizon (visible right behind hero bike)
+        // Scenic headland lighthouse visible in the Home screen background
         let scenicLighthouse = MeshLibrary.buildLighthouse(track: track)
-        scenicLighthouse.scale = SIMD3<Float>(repeating: 0.62)
-        scenicLighthouse.position = SIMD3<Float>(course.center(at: 115) + 22, -0.35, -118)
+        scenicLighthouse.scale = SIMD3<Float>(repeating: 0.58)
+        scenicLighthouse.position = SIMD3<Float>(course.center(at: 112) + 24, -0.35, -114)
         worldContainer.addChild(scenicLighthouse)
 
-        // 6. Populate bright Sea Gems, Gold Gems, Chevron Ramps, Tide Pools, and Biome Props
+        // 7. Populate glowing faceted Sea Gems, Gold Gems, Chevron Ramps, Pools & Faceted Boulders
         for item in course.items {
             let entity = MeshLibrary.buildObstacle(item: item, theme: track.theme)
             entity.position = course.worldPosition(d: item.d, lateral: item.x, elevation: item.y)
@@ -178,38 +201,66 @@ final class TidecrossSceneController {
     }
 
     private func populateCoastalScenery(track: RaceTrack, course: Course) {
-        // Colorful surfboards & palm near the sunlit Home beach foreground (left beach shoulder)
-        let homeLeftX = course.center(at: 18) - course.halfWidth(at: 18) + 2.4
+        // Colorful beach surfboards flanking the sunlit Home starting beach
+        let homeLeftX = course.center(at: 18) - course.halfWidth(at: 18) + 2.2
         let surfboards = MeshLibrary.buildSurfboardCluster()
-        surfboards.position = SIMD3<Float>(homeLeftX - 3.0, 0.0, -18)
+        surfboards.position = SIMD3<Float>(homeLeftX - 3.0, 0.04, -18)
         surfboards.orientation = simd_quatf(angle: 0.35, axis: SIMD3<Float>(0, 1, 0))
         worldContainer.addChild(surfboards)
 
-        // Framing coastal cliffs & palm-topped islands along left & right sides of the entire track
-        var d: Float = 26
+        // Roadside racing flags & curve chevron signs every 38m (gives dramatic speed sensation & turn readability!)
+        var markerD: Float = 36
+        var mIdx = 0
+        while markerD < course.length - 40 {
+            let cx = course.center(at: markerD)
+            let hw = course.halfWidth(at: markerD)
+            let slope = course.slope(at: markerD)
+            let isSharpBend = abs(slope) > 0.12
+            let side: Float = isSharpBend ? (slope > 0 ? -1 : 1) : ((mIdx % 2 == 0) ? -1 : 1)
+            let accentColors: [UInt32] = [0xFF5A3C, 0xFFE45E, 0x22F5FF, 0x84E12C]
+            let marker = MeshLibrary.buildCoastalRaceMarker(
+                accentHex: accentColors[mIdx % accentColors.count],
+                isChevron: isSharpBend
+            )
+            marker.position = SIMD3<Float>(cx + side * (hw + 1.15), -0.04, -markerD)
+            if isSharpBend {
+                marker.orientation = simd_quatf(angle: side > 0 ? -0.35 : 0.35, axis: SIMD3<Float>(0, 1, 0))
+            }
+            worldContainer.addChild(marker)
+            markerD += 38
+            mIdx += 1
+        }
+
+        // Sculpted faceted coastal cliffs, palm islands & drifting 3D clouds along both sides
+        var d: Float = 28
         var idx = 0
-        while d < course.length + 120 {
+        while d < course.length + 140 {
             let cx = course.center(at: d)
             let hw = course.halfWidth(at: d)
             let side: Float = (idx % 2 == 0) ? -1 : 1
-            let distOut: Float = 26 + Float((idx * 13) % 24)
-            let cliffH: Float = 9 + Float((idx * 7) % 12)
-            let cliffW: Float = 11 + Float((idx * 5) % 11)
+            let distOut: Float = 28 + Float((idx * 13) % 26)
+            let cliffH: Float = 10 + Float((idx * 7) % 14)
+            let cliffW: Float = 12 + Float((idx * 5) % 12)
             let withPalm = !track.isNight && (idx % 2 == 0)
 
-            let cliff = MeshLibrary.buildCoastalCliff(height: cliffH, width: cliffW, withPalm: withPalm, isNight: track.isNight)
+            let cliff = MeshLibrary.buildCoastalCliff(
+                height: cliffH,
+                width: cliffW,
+                seed: idx + 11,
+                withPalm: withPalm,
+                isNight: track.isNight
+            )
             cliff.position = SIMD3<Float>(cx + side * (hw + distOut), -0.35, -d)
-            cliff.orientation = simd_quatf(angle: Float(idx) * 0.7, axis: SIMD3<Float>(0, 1, 0))
+            cliff.orientation = simd_quatf(angle: Float(idx) * 0.85, axis: SIMD3<Float>(0, 1, 0))
             worldContainer.addChild(cliff)
 
-            // Fluffy 3D clouds drifting high above the coast
             if idx % 3 == 0 && !track.isNight {
-                let cloud = MeshLibrary.buildCloudCluster(scale: 1.4 + Float(idx % 3) * 0.35)
-                cloud.position = SIMD3<Float>(cx + side * Float(28 + (idx * 17) % 45), 26 + Float((idx * 3) % 10), -d - 30)
+                let cloud = MeshLibrary.buildCloudCluster(scale: 1.5 + Float(idx % 3) * 0.35)
+                cloud.position = SIMD3<Float>(cx + side * Float(26 + (idx * 17) % 48), 28 + Float((idx * 3) % 10), -d - 32)
                 worldContainer.addChild(cloud)
             }
 
-            d += 58
+            d += 56
             idx += 1
         }
     }
@@ -269,7 +320,7 @@ final class TidecrossSceneController {
 
         let heroD: Float = 9.0
         let cx = course.center(at: heroD)
-        heroRig?.root.position = SIMD3<Float>(cx, 0.05, -heroD)
+        heroRig?.root.position = SIMD3<Float>(cx, 0.08, -heroD)
         heroRig?.root.orientation = simd_quatf(angle: 0.72, axis: SIMD3<Float>(0, 1, 0))
         updateVisibility()
     }
@@ -284,11 +335,10 @@ final class TidecrossSceneController {
         animTime += dt
         camShake = max(0, camShake - dt * 2.8)
 
-        // Subtle living wave shimmer on ocean & shoreline foam
         if let seaPlane = seaPlaneEntity {
-            seaPlane.position.x = sin(animTime * 0.9) * 1.1
+            seaPlane.position.x = sin(animTime * 0.85) * 1.2
         }
-        let foamPulse = sin(animTime * 2.6) * 0.22
+        let foamPulse = sin(animTime * 2.4) * 0.28
         for (i, strip) in foamEntities.enumerated() {
             let dir: Float = (i == 0) ? -1 : 1
             strip.position.x = dir * foamPulse
@@ -296,17 +346,17 @@ final class TidecrossSceneController {
 
         switch viewMode {
         case .home:
-            let heroPos = heroRig?.root.position ?? SIMD3<Float>(0, 0.05, -9)
+            let heroPos = heroRig?.root.position ?? SIMD3<Float>(0, 0.08, -9)
             let sway = sin(animTime * 0.55) * 0.35
             if isPortrait {
-                cameraEntity.camera.fieldOfViewInDegrees = 52
-                let eye = SIMD3<Float>(heroPos.x - 0.55 + sway, 1.85, heroPos.z + 5.1)
-                let target = SIMD3<Float>(heroPos.x + 0.15, 1.02, heroPos.z - 6.0)
+                cameraEntity.camera.fieldOfViewInDegrees = 50
+                let eye = SIMD3<Float>(heroPos.x - 0.55 + sway, 1.72, heroPos.z + 4.7)
+                let target = SIMD3<Float>(heroPos.x + 0.12, 0.98, heroPos.z - 6.0)
                 cameraEntity.look(at: target, from: eye, relativeTo: nil)
             } else {
-                cameraEntity.camera.fieldOfViewInDegrees = 50
-                let eye = SIMD3<Float>(heroPos.x - 1.2 + sway, 1.75, heroPos.z + 4.4)
-                let target = SIMD3<Float>(heroPos.x + 0.4, 0.95, heroPos.z - 5.0)
+                cameraEntity.camera.fieldOfViewInDegrees = 48
+                let eye = SIMD3<Float>(heroPos.x - 1.15 + sway, 1.65, heroPos.z + 4.1)
+                let target = SIMD3<Float>(heroPos.x + 0.35, 0.92, heroPos.z - 5.0)
                 cameraEntity.look(at: target, from: eye, relativeTo: nil)
             }
             animateGems(nearD: 30, range: 170)
@@ -315,16 +365,15 @@ final class TidecrossSceneController {
             garageOrbitAngle += dt * 0.28
             garageTurntable.orientation = simd_quatf(angle: garageOrbitAngle, axis: SIMD3<Float>(0, 1, 0))
             if isPortrait {
-                // Place turntable cleanly in the upper 45% of the portrait screen above the Arcade upgrade card!
-                garageTurntable.position = SIMD3<Float>(0, 0.45, 0)
-                cameraEntity.camera.fieldOfViewInDegrees = 48
-                let eye = SIMD3<Float>(0.0, 1.48, 4.95)
+                garageTurntable.position = SIMD3<Float>(0, 0.48, 0)
+                cameraEntity.camera.fieldOfViewInDegrees = 46
+                let eye = SIMD3<Float>(0.0, 1.44, 4.75)
                 let target = SIMD3<Float>(0.0, 0.18, 0.0)
                 cameraEntity.look(at: target, from: eye, relativeTo: nil)
             } else {
                 garageTurntable.position = SIMD3<Float>(-0.55, 0.0, 0)
-                cameraEntity.camera.fieldOfViewInDegrees = 50
-                let eye = SIMD3<Float>(-0.9, 1.55, 4.1)
+                cameraEntity.camera.fieldOfViewInDegrees = 48
+                let eye = SIMD3<Float>(-0.9, 1.50, 4.0)
                 let target = SIMD3<Float>(0.55, 0.72, 0)
                 cameraEntity.look(at: target, from: eye, relativeTo: nil)
             }
@@ -339,7 +388,6 @@ final class TidecrossSceneController {
         let p = race.player
         let course = race.course
 
-        // Update all 8 bikes
         for (i, rider) in race.riders.enumerated() where i < riderRigs.count {
             let rig = riderRigs[i]
             if rider.state == .washed {
@@ -348,14 +396,16 @@ final class TidecrossSceneController {
             }
             rig.root.isEnabled = true
 
-            let pos = course.worldPosition(d: rider.d, lateral: rider.x, elevation: rider.y + 0.04)
+            // Keep wheels planted cleanly on top of the crowned sandbar (center height ~0.09)
+            let roadLift: Float = rider.onEdge ? 0.01 : 0.08
+            let pos = course.worldPosition(d: rider.d, lateral: rider.x, elevation: rider.y + roadLift)
             rig.root.position = pos
 
             let slope = course.slope(at: rider.d)
-            let yaw = atan2(-slope, 1.0) - rider.steer * 0.16
+            let yaw = atan2(-slope, 1.0) - rider.steer * 0.18
             rig.root.orientation = simd_quatf(angle: yaw, axis: SIMD3<Float>(0, 1, 0))
 
-            let targetLean = CourseMath.clamp(rider.steer * 0.48 + (rider.push * 0.03), -0.60, 0.60)
+            let targetLean = CourseMath.clamp(rider.steer * 0.52 + (rider.push * 0.03), -0.62, 0.62)
             riderLeans[i] += (targetLean - riderLeans[i]) * (1 - exp(-10 * dt))
             let pitch = CourseMath.clamp(rider.vy * 0.045, -0.35, 0.42)
             rig.updateVisuals(
@@ -368,43 +418,42 @@ final class TidecrossSceneController {
                 dt: dt
             )
 
-            // Emit rich golden sand roost or turquoise splash behind fast bikes
-            if rider.isPlayer && rider.v > 12 && rider.y < 0.18 {
-                let spawnPos = pos + SIMD3<Float>(Float.random(in: -0.22...0.22), 0.24, 0.95)
+            // Emit wispy golden sand dust or turquoise water mist behind the rear tire
+            if rider.isPlayer && rider.v > 14 && rider.y < 0.18 {
+                let spawnPos = pos + SIMD3<Float>(Float.random(in: -0.18...0.18), 0.22, 1.05)
                 spawnSpray(at: spawnPos, isWater: rider.wet || rider.onEdge || rider.surging)
             }
         }
 
-        animateGems(nearD: p.d, range: 230)
+        animateGems(nearD: p.d, range: 240)
 
-        // Position the curling Tidal Wave Wall right at `race.tide`
         let tideCenter = course.center(at: max(0, race.tide))
         let waveBob = sin(animTime * 4.5) * 0.28
         tideWallEntity.position = SIMD3<Float>(tideCenter, 0.6 + waveBob, -race.tide)
 
-        // Portrait-first (and Landscape-adaptive) Dynamic Chase Camera
+        // Heroic Lower-Slung Dynamic Racing Chase Camera (shows off sculpted bike + tall vista ahead!)
         let worldX = course.center(at: p.d) + p.x
-        camX += (worldX - camX) * (1 - exp(-7.8 * dt))
-        let surgePull: Float = p.surging ? 0.95 : 0
+        camX += (worldX - camX) * (1 - exp(-8.2 * dt))
+        let surgePull: Float = p.surging ? 0.85 : 0
         let shakeOffset = camShake > 0
-            ? SIMD3<Float>(sin(animTime * 68) * camShake * 0.35, cos(animTime * 54) * camShake * 0.25, 0)
+            ? SIMD3<Float>(sin(animTime * 68) * camShake * 0.32, cos(animTime * 54) * camShake * 0.22, 0)
             : .zero
 
-        let camHeight: Float = isPortrait ? 3.85 : 3.25
-        let camBack: Float = isPortrait ? 7.8 : 7.0
-        let lookDist: Float = isPortrait ? 28.0 : 22.0
+        let camHeight: Float = isPortrait ? 2.95 : 2.65
+        let camBack: Float = isPortrait ? 6.4 : 5.9
+        let lookDist: Float = isPortrait ? 26.0 : 22.0
 
-        let eye = SIMD3<Float>(camX, camHeight + p.y * 0.45, -p.d + camBack + surgePull) + shakeOffset
+        let eye = SIMD3<Float>(camX, camHeight + p.y * 0.42, -p.d + camBack + surgePull) + shakeOffset
         let lookAheadD = p.d + lookDist
-        let lookX = course.center(at: lookAheadD) * 0.52 + camX * 0.48
-        let target = SIMD3<Float>(lookX, (isPortrait ? 1.05 : 1.2) + p.y * 0.35, -lookAheadD)
+        let lookX = course.center(at: lookAheadD) * 0.50 + camX * 0.50
+        let target = SIMD3<Float>(lookX, (isPortrait ? 1.15 : 1.18) + p.y * 0.35, -lookAheadD)
         cameraEntity.look(at: target, from: eye, relativeTo: nil)
 
-        let baseFov: Float = isPortrait ? 63 : 56
+        let baseFov: Float = isPortrait ? 62 : 56
         let wantFov: Float = p.surging ? (baseFov + 11) : (baseFov + CourseMath.clamp((p.v - 20) * 0.42, 0, 7))
         cameraEntity.camera.fieldOfViewInDegrees += (wantFov - cameraEntity.camera.fieldOfViewInDegrees) * (1 - exp(-6 * dt))
 
-        updateSpray(dt: dt)
+        updateSpray(dt: dt, cameraEye: eye)
     }
 
     private func animateGems(nearD: Float, range: Float) {
@@ -416,7 +465,7 @@ final class TidecrossSceneController {
             pair.entity.isEnabled = visible
             if visible && (item.kind == .gem || item.kind == .goldGem) {
                 pair.entity.orientation = spin
-                pair.entity.position.y = item.y + 0.72 + bob
+                pair.entity.position.y = item.y + 0.78 + bob
             }
         }
     }
@@ -432,25 +481,23 @@ final class TidecrossSceneController {
     }
 
     private func setupGarageShowroom() {
-        // Sunlit coastal timber pier turntable with gold rim & wooden harbor posts
-        let brassMat = SimpleMaterial(color: UIColor(hex: 0xF5C249), roughness: .float(0.28), isMetallic: true)
+        let brassMat = SimpleMaterial(color: UIColor(hex: 0xF5C249), roughness: .float(0.24), isMetallic: true)
         var pierMat = PhysicallyBasedMaterial()
         if let tex = ProceduralTextures.pierTexture {
             pierMat.baseColor = .init(tint: .white, texture: .init(tex))
         } else {
             pierMat.baseColor = .init(tint: UIColor(hex: 0xC69464))
         }
-        pierMat.roughness = .init(floatLiteral: 0.78)
+        pierMat.roughness = .init(floatLiteral: 0.76)
 
-        let rim = ModelEntity(mesh: MeshResource.generateCylinder(height: 0.16, radius: 1.98), materials: [brassMat])
+        let rim = ModelEntity(mesh: MeshResource.generateCylinder(height: 0.16, radius: 2.02), materials: [brassMat])
         rim.position = SIMD3<Float>(0, 0.0, 0)
-        let woodPad = ModelEntity(mesh: MeshResource.generateCylinder(height: 0.18, radius: 1.84), materials: [pierMat])
+        let woodPad = ModelEntity(mesh: MeshResource.generateCylinder(height: 0.18, radius: 1.88), materials: [pierMat])
         woodPad.position = SIMD3<Float>(0, 0.02, 0)
         garageTurntable.addChild(rim)
         garageTurntable.addChild(woodPad)
         garageContainer.addChild(garageTurntable)
 
-        // Surrounding coastal boardwalk deck & turquoise water backdrop
         let deck = ModelEntity(mesh: MeshResource.generateBox(width: 12, height: 0.2, depth: 8), materials: [pierMat])
         deck.position = SIMD3<Float>(0, -0.14, 0)
         garageContainer.addChild(deck)
@@ -467,10 +514,10 @@ final class TidecrossSceneController {
     }
 
     private func setupTideWave() {
-        let waveMat = SimpleMaterial(color: UIColor(hex: 0x06B6D4, alpha: 0.92), roughness: .float(0.14), isMetallic: false)
-        let foamMat = UnlitMaterial(color: UIColor(hex: 0xFFFFFF))
+        let waveMat = SimpleMaterial(color: UIColor(hex: 0x06B6D4), roughness: .float(0.14), isMetallic: false)
+        let foamMat = SimpleMaterial(color: UIColor(hex: 0xF8FAFC), roughness: .float(0.55), isMetallic: false)
 
-        let wall = ModelEntity(mesh: MeshResource.generateCylinder(height: 82, radius: 3.0), materials: [waveMat])
+        let wall = ModelEntity(mesh: MeshResource.generateCylinder(height: 84, radius: 3.0), materials: [waveMat])
         wall.orientation = simd_quatf(angle: .pi * 0.5, axis: SIMD3<Float>(0, 0, 1))
         wall.position = SIMD3<Float>(0, 1.5, 0)
         tideWallEntity.addChild(wall)
@@ -484,18 +531,27 @@ final class TidecrossSceneController {
     }
 
     private func setupSprayPools() {
-        let sandMat = UnlitMaterial(color: UIColor(hex: 0xF5D08A, alpha: 0.88))
-        let waterMat = UnlitMaterial(color: UIColor(hex: 0xE0FFFF, alpha: 0.90))
-        for _ in 0..<20 {
-            let sDot = ModelEntity(mesh: MeshLibrary.sprayMesh, materials: [sandMat])
-            sDot.isEnabled = false
-            sprayContainer.addChild(sDot)
-            sandSprayPool.append(SprayDot(entity: sDot, vel: .zero, life: 0, maxLife: 0.38))
+        // Soft feathered radial sand-dust & water-mist puffs (true alpha mask — subtle wispy look!)
+        let sandMat = MeshLibrary.softTransparentMaterial(
+            color: UIColor(hex: 0xF6DCA6),
+            opacityScale: 0.42,
+            mask: ProceduralTextures.softCircleMask
+        )
+        let waterMat = MeshLibrary.softTransparentMaterial(
+            color: UIColor(hex: 0xE0FFFF),
+            opacityScale: 0.52,
+            mask: ProceduralTextures.softCircleMask
+        )
+        for _ in 0..<18 {
+            let sPuff = ModelEntity(mesh: MeshLibrary.sprayQuadMesh, materials: [sandMat])
+            sPuff.isEnabled = false
+            sprayContainer.addChild(sPuff)
+            sandSprayPool.append(SprayPuff(entity: sPuff, vel: .zero, life: 0, maxLife: 0.32, baseScale: 0.85))
 
-            let wDot = ModelEntity(mesh: MeshLibrary.sprayMesh, materials: [waterMat])
-            wDot.isEnabled = false
-            sprayContainer.addChild(wDot)
-            waterSprayPool.append(SprayDot(entity: wDot, vel: .zero, life: 0, maxLife: 0.38))
+            let wPuff = ModelEntity(mesh: MeshLibrary.sprayQuadMesh, materials: [waterMat])
+            wPuff.isEnabled = false
+            sprayContainer.addChild(wPuff)
+            waterSprayPool.append(SprayPuff(entity: wPuff, vel: .zero, life: 0, maxLife: 0.34, baseScale: 1.05))
         }
     }
 
@@ -504,39 +560,44 @@ final class TidecrossSceneController {
             guard !waterSprayPool.isEmpty else { return }
             let idx = waterSprayCursor % waterSprayPool.count
             waterSprayCursor += 1
-            var dot = waterSprayPool[idx]
-            dot.entity.position = origin
-            dot.entity.isEnabled = true
-            dot.entity.scale = SIMD3<Float>(repeating: 1.45)
-            dot.vel = SIMD3<Float>(Float.random(in: -2.2...2.2), Float.random(in: 2.2...4.4), Float.random(in: 1.8...4.5))
-            dot.life = 0.38
-            dot.maxLife = 0.38
-            waterSprayPool[idx] = dot
+            var puff = waterSprayPool[idx]
+            puff.entity.position = origin
+            puff.entity.isEnabled = true
+            puff.baseScale = Float.random(in: 0.75...1.25)
+            puff.vel = SIMD3<Float>(Float.random(in: -1.6...1.6), Float.random(in: 1.4...3.0), Float.random(in: 1.2...3.0))
+            puff.life = 0.34
+            puff.maxLife = 0.34
+            waterSprayPool[idx] = puff
         } else {
             guard !sandSprayPool.isEmpty else { return }
             let idx = sandSprayCursor % sandSprayPool.count
             sandSprayCursor += 1
-            var dot = sandSprayPool[idx]
-            dot.entity.position = origin
-            dot.entity.isEnabled = true
-            dot.entity.scale = SIMD3<Float>(repeating: 1.15)
-            dot.vel = SIMD3<Float>(Float.random(in: -1.6...1.6), Float.random(in: 1.4...3.2), Float.random(in: 1.5...3.8))
-            dot.life = 0.34
-            dot.maxLife = 0.34
-            sandSprayPool[idx] = dot
+            var puff = sandSprayPool[idx]
+            puff.entity.position = origin
+            puff.entity.isEnabled = true
+            puff.baseScale = Float.random(in: 0.65...1.10)
+            puff.vel = SIMD3<Float>(Float.random(in: -1.2...1.2), Float.random(in: 0.9...2.1), Float.random(in: 0.8...2.2))
+            puff.life = 0.30
+            puff.maxLife = 0.30
+            sandSprayPool[idx] = puff
         }
     }
 
-    private func updateSpray(dt: Float) {
+    private func updateSpray(dt: Float, cameraEye: SIMD3<Float>) {
+        // Tilt dust quads slightly toward camera so they read as wispy plumes instead of flat paper
+        let billboardRot = simd_quatf(angle: .pi * 0.42, axis: SIMD3<Float>(1, 0, 0))
+
         for i in 0..<sandSprayPool.count where sandSprayPool[i].life > 0 {
             sandSprayPool[i].life -= dt
             if sandSprayPool[i].life <= 0 {
                 sandSprayPool[i].entity.isEnabled = false
             } else {
-                sandSprayPool[i].vel.y -= 10.5 * dt
+                sandSprayPool[i].vel.y -= 6.5 * dt
                 sandSprayPool[i].entity.position += sandSprayPool[i].vel * dt
-                let s = max(0.08, (sandSprayPool[i].life / sandSprayPool[i].maxLife) * 1.15)
-                sandSprayPool[i].entity.scale = SIMD3<Float>(repeating: s)
+                sandSprayPool[i].entity.orientation = billboardRot
+                let t = sandSprayPool[i].life / sandSprayPool[i].maxLife
+                let s = sandSprayPool[i].baseScale * (0.45 + (1.0 - t) * 0.85) * min(1.0, t * 2.5)
+                sandSprayPool[i].entity.scale = SIMD3<Float>(repeating: max(0.05, s))
             }
         }
         for i in 0..<waterSprayPool.count where waterSprayPool[i].life > 0 {
@@ -544,15 +605,17 @@ final class TidecrossSceneController {
             if waterSprayPool[i].life <= 0 {
                 waterSprayPool[i].entity.isEnabled = false
             } else {
-                waterSprayPool[i].vel.y -= 11.5 * dt
+                waterSprayPool[i].vel.y -= 7.8 * dt
                 waterSprayPool[i].entity.position += waterSprayPool[i].vel * dt
-                let s = max(0.08, (waterSprayPool[i].life / waterSprayPool[i].maxLife) * 1.45)
-                waterSprayPool[i].entity.scale = SIMD3<Float>(repeating: s)
+                waterSprayPool[i].entity.orientation = billboardRot
+                let t = waterSprayPool[i].life / waterSprayPool[i].maxLife
+                let s = waterSprayPool[i].baseScale * (0.5 + (1.0 - t) * 0.9) * min(1.0, t * 2.5)
+                waterSprayPool[i].entity.scale = SIMD3<Float>(repeating: max(0.05, s))
             }
         }
+        _ = cameraEye
     }
 
-    /// Builds a vast upward-facing (+Y) ocean quad with explicit repeating UV coordinates so waves tile crisply.
     private static func buildTiledOceanMesh(width: Float, length: Float, tilesX: Float, tilesZ: Float) -> MeshResource {
         let hw = width * 0.5
         let hl = length * 0.5
