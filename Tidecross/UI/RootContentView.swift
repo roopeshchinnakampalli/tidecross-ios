@@ -9,36 +9,46 @@ struct RootContentView: View {
     private var track: RaceTrack { vm.store.selectedTrack }
 
     var body: some View {
-        ZStack {
-            // Dynamic sunlit coastal sky gradient behind the transparent RealityView
-            skyBackdrop
+        GeometryReader { geo in
+            let isPortrait = geo.size.height >= geo.size.width
+
+            ZStack {
+                // Vivid sunlit tropical sky backdrop behind the transparent RealityView
+                skyBackdrop(isPortrait: isPortrait)
+                    .ignoresSafeArea()
+
+                // Native Metal-accelerated 3D RealityKit viewport (iOS 18+ virtual camera, zero AR permissions)
+                RealityView { content in
+                    content.camera = .virtual
+                    content.add(vm.scene.rootEntity)
+                    vm.frameSubscription = content.subscribe(to: SceneEvents.Update.self) { event in
+                        vm.tick(deltaTime: event.deltaTime)
+                    }
+                }
                 .ignoresSafeArea()
 
-            // Native Metal-accelerated 3D RealityKit viewport (iOS 18+ virtual camera, zero AR permissions needed)
-            RealityView { content in
-                content.camera = .virtual
-                content.add(vm.scene.rootEntity)
-                vm.frameSubscription = content.subscribe(to: SceneEvents.Update.self) { event in
-                    vm.tick(deltaTime: event.deltaTime)
+                // Active Native SwiftUI Screen Layer (Portrait-first & Landscape-adaptive)
+                switch vm.screen {
+                case .home:
+                    HomeOverlayView(vm: vm, isPortrait: isPortrait)
+                case .tracks:
+                    TrackPickerView(vm: vm, isPortrait: isPortrait)
+                case .garage:
+                    GarageOverlayView(vm: vm, isPortrait: isPortrait)
+                case .race:
+                    RaceHUDView(vm: vm, isPortrait: isPortrait)
+                case .paused:
+                    RaceHUDView(vm: vm, isPortrait: isPortrait)
+                    PauseOverlayView(vm: vm)
+                case .finish:
+                    FinishOverlayView(vm: vm)
                 }
             }
-            .ignoresSafeArea()
-
-            // Active Native SwiftUI Screen Layer
-            switch vm.screen {
-            case .home:
-                HomeOverlayView(vm: vm)
-            case .tracks:
-                TrackPickerView(vm: vm)
-            case .garage:
-                GarageOverlayView(vm: vm)
-            case .race:
-                RaceHUDView(vm: vm)
-            case .paused:
-                RaceHUDView(vm: vm)
-                PauseOverlayView(vm: vm)
-            case .finish:
-                FinishOverlayView(vm: vm)
+            .onAppear {
+                vm.scene.isPortrait = isPortrait
+            }
+            .onChange(of: isPortrait) { _, newVal in
+                vm.scene.isPortrait = newVal
             }
         }
         .statusBarHidden(true)
@@ -60,32 +70,41 @@ struct RootContentView: View {
         }
     }
 
-    private var skyBackdrop: some View {
+    private func skyBackdrop(isPortrait: Bool) -> some View {
         Group {
             if vm.screen == .garage {
-                LinearGradient(
-                    colors: [Color(hex: 0x8ED3CC), Color(hex: 0xD8F1EC), Color(hex: 0xF5E3C8)],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-            } else {
                 ZStack {
                     LinearGradient(
-                        colors: [
-                            Color(hex: track.skyTopHex),
-                            Color(hex: track.skyMidHex),
-                            Color(hex: track.skyHorizonHex)
-                        ],
+                        colors: [Color(hex: 0x1CA8E8), Color(hex: 0x6BE0F2), Color(hex: 0xC6F6FA)],
                         startPoint: .top,
                         endPoint: .bottom
                     )
-                    // Soft sunlit coastal solar glow
                     RadialGradient(
-                        colors: [Color(hex: track.sunHex).opacity(0.65), .clear],
-                        center: UnitPoint(x: 0.25, y: 0.26),
-                        startRadius: 10,
+                        colors: [Color(hex: 0xFFF7C2).opacity(0.75), .clear],
+                        center: UnitPoint(x: 0.78, y: 0.16),
+                        startRadius: 8,
                         endRadius: 240
                     )
+                }
+            } else {
+                ZStack {
+                    LinearGradient(
+                        colors: track.isNight
+                            ? [Color(hex: 0x0B1535), Color(hex: 0x1A365D), Color(hex: 0x22687A)]
+                            : [Color(hex: 0x1E90E8), Color(hex: 0x5CC8F7), Color(hex: 0xB8F0FA), Color(hex: 0xFFF2C8)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+
+                    // Bright tropical sun glow in upper sky
+                    if !track.isNight {
+                        RadialGradient(
+                            colors: [Color(hex: 0xFFFBE6).opacity(0.9), Color(hex: 0xFFE58F).opacity(0.35), .clear],
+                            center: UnitPoint(x: isPortrait ? 0.82 : 0.76, y: 0.16),
+                            startRadius: 6,
+                            endRadius: isPortrait ? 220 : 280
+                        )
+                    }
                 }
             }
         }
