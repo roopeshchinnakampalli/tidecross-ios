@@ -1,0 +1,24 @@
+name: Native iOS Build Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Show Xcode version
+        run: xcodebuild -version
+      - name: Build Tidecross for iOS Simulator
+        run: >
+          xcodebuild
+          -project Tidecross.xcodeproj
+          -scheme Tidecross
+          -configuration Debug
+          -destination 'generic/platform=iOS Simulator'
+          CODE_SIGNING_ALLOWED=NO
+          build
