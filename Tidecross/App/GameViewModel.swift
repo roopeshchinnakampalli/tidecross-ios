@@ -53,6 +53,9 @@ final class GameViewModel {
     var hud = HUDState()
     var callouts: [CornerCallout] = []
     var lastSummary: RaceSummary?
+    var leveledUpThisRace: Bool = false
+    var levelUpBonusPoints: Int = 0
+    var chestOpened: Bool = false
 
     // Live touch input values written by RaceHUDView and consumed at 120Hz
     var steerInput: Float = 0
@@ -280,10 +283,11 @@ final class GameViewModel {
             case .gem(let isGold, let pts, let combo):
                 audio.play(isGold ? .goldGem : .gem)
                 audio.haptic(.light)
+                scene.triggerStarBurst(isSuper: isGold)
                 if isGold {
-                    pushCallout("GOLD GEM +\(pts) PTS", tint: Color(hex: 0xFFC53D))
+                    pushCallout("SUPER STAR +\(pts)!", tint: Color(hex: 0xFFE45E))
                 } else if combo >= 3 {
-                    pushCallout("GEM x\(combo)  +\(pts)", tint: Color(hex: 0x38F2E6))
+                    pushCallout("STAR x\(combo)  +\(pts)", tint: Color(hex: 0xFFD93D))
                 }
 
             case .shove(let by, let on):
@@ -393,12 +397,23 @@ final class GameViewModel {
 
     private func concludeRace(_ race: RaceSimulation) {
         let provisional = race.buildSummary(isNewBest: false)
-        let isBest = store.recordRaceResult(provisional)
-        let finalSummary = race.buildSummary(isNewBest: isBest)
+        let outcome = store.recordRaceResult(provisional)
+        let finalSummary = race.buildSummary(isNewBest: outcome.isNewBest)
         lastSummary = finalSummary
+        leveledUpThisRace = outcome.leveledUp
+        levelUpBonusPoints = outcome.levelBonus
+        chestOpened = false
         gameCenter.submitRaceScores(summary: finalSummary, totalPoints: store.profile.points)
         clearInputs()
         screen = .finish
+    }
+
+    func openBonusChest() {
+        guard !chestOpened, let summary = lastSummary else { return }
+        chestOpened = true
+        store.claimBonusChest(points: summary.chestBonusPoints)
+        audio.play(.upgrade)
+        audio.haptic(.success)
     }
 
     private func showCountdown(_ text: String) {

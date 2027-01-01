@@ -168,12 +168,19 @@ struct HomeOverlayView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // Minimal, clean top bar (Points + Medals left, Settings right)
+            // Minimal, clean top bar (Rider Level + Golden Stars + Medals left, Settings right)
             HStack(spacing: 8) {
-                ArcadeStatPill(borderColor: Color(hex: 0x38F2E6).opacity(0.75)) {
-                    Image(systemName: "diamond.fill")
+                ArcadeStatPill(borderColor: Color(hex: 0x38BDF8).opacity(0.8)) {
+                    Text("LV.\(vm.store.riderLevel)")
+                        .font(.system(size: 13, weight: .black, design: .rounded))
+                        .foregroundStyle(Color(hex: 0x7DD3FC))
+                        .lineLimit(1)
+                }
+
+                ArcadeStatPill(borderColor: Color(hex: 0xFACC15).opacity(0.85)) {
+                    Image(systemName: "star.fill")
                         .font(.system(size: 13, weight: .black))
-                        .foregroundStyle(Color(hex: 0x22F5FF))
+                        .foregroundStyle(Color(hex: 0xFFE45E))
                     Text("\(vm.store.profile.points.formatted())")
                         .font(.system(size: 15, weight: .black, design: .rounded))
                         .monospacedDigit()
@@ -181,7 +188,7 @@ struct HomeOverlayView: View {
                         .lineLimit(1)
                 }
 
-                ArcadeStatPill(borderColor: Color(hex: 0xFACC15).opacity(0.75)) {
+                ArcadeStatPill(borderColor: Color(hex: 0x5EEAD4).opacity(0.75)) {
                     Image(systemName: "trophy.fill")
                         .font(.system(size: 12, weight: .black))
                         .foregroundStyle(Color(hex: 0xFACC15))
@@ -342,6 +349,18 @@ struct HomeOverlayView: View {
                         lipHeight: 4.5
                     )
                 )
+                .overlay(alignment: .topTrailing) {
+                    if vm.store.hasAffordableUpgradeOrBike {
+                        Text("UPGRADE!")
+                            .font(.system(size: 8.5, weight: .black, design: .rounded))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2.5)
+                            .background(Color(hex: 0xEF4444), in: Capsule())
+                            .overlay(Capsule().stroke(.white, lineWidth: 1.2))
+                            .offset(x: 4, y: -8)
+                    }
+                }
 
                 Button { vm.openTracks() } label: {
                     HStack(spacing: 6) {

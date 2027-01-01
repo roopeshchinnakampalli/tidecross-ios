@@ -151,28 +151,47 @@ enum ProceduralTextures {
                 let wetEdge = max(0, (edgeDist - 0.76) / 0.24)
                 let centerTrail = exp(-pow((edgeDist - 0.0) * 2.3, 2.0)) * 0.14
 
-                // Dual subtle packed tire tracks along the fast racing groove
-                let trackL = exp(-pow((u - 0.36) * 18.0, 2.0))
-                let trackR = exp(-pow((u - 0.64) * 18.0, 2.0))
-                let trackC = exp(-pow((u - 0.50) * 22.0, 2.0)) * 0.55
-                let tireGroove = (trackL + trackR + trackC) * 0.16
+                // Dual subtle packed tire tracks + Subway-Surfers-style crisp 3-lane white dashed lane markers!
+                let trackL = exp(-pow((u - 0.33) * 18.0, 2.0))
+                let trackR = exp(-pow((u - 0.67) * 18.0, 2.0))
+                let trackC = exp(-pow((u - 0.50) * 22.0, 2.0)) * 0.45
+                let tireGroove = (trackL + trackR + trackC) * 0.14
+
+                // Dashed lane dividers at u=0.333 and u=0.667 (3 crisp visual lanes!)
+                let dashCycle = (v * 4.0).truncatingRemainder(dividingBy: 1.0)
+                let inDash = dashCycle > 0.18 && dashCycle < 0.72
+                let laneDivL = abs(u - 0.345) < 0.015
+                let laneDivR = abs(u - 0.655) < 0.015
+                let isLanePaint = inDash && (laneDivL || laneDivR)
+                let isOuterStripe = abs(u - 0.10) < 0.010 || abs(u - 0.90) < 0.010
 
                 // Organic wind-sculpted diagonal sand ripples (seamlessly tileable vertically!)
-                let ripple = sin(u * twoPi * 5.0 + v * twoPi * 14.0 + vy1 * 1.4) * 0.032
-                    + cos(u * twoPi * 11.0 - v * twoPi * 22.0 + vy2 * 0.8) * 0.018
-                    + sin(u * twoPi * 23.0 + v * twoPi * 36.0) * 0.010
+                let ripple = sin(u * twoPi * 5.0 + v * twoPi * 14.0 + vy1 * 1.4) * 0.028
+                    + cos(u * twoPi * 11.0 - v * twoPi * 22.0 + vy2 * 0.8) * 0.016
+                    + sin(u * twoPi * 23.0 + v * twoPi * 36.0) * 0.008
 
                 // Crisp deterministic sand-grain micro-sparkle
                 let hash = ((px &* 374761393) &+ (py &* 668265263)) ^ (px &* 1274126177)
-                let grain = (Float((hash >> 13) & 0xFF) / 255.0 - 0.5) * 0.075
+                let grain = (Float((hash >> 13) & 0xFF) / 255.0 - 0.5) * 0.065
                 let sparkle: Float = ((hash & 0x1FF) == 0) ? 0.12 : 0.0
 
-                let darken = min(0.88, max(0.0, wetEdge * 0.62 + centerTrail + tireGroove - ripple))
-                let lightShift = ripple + grain + sparkle + (vy3 * 0.008)
+                let darken = min(0.86, max(0.0, wetEdge * 0.58 + centerTrail + tireGroove - ripple))
+                let lightShift = ripple + grain + sparkle + (vy3 * 0.006)
 
-                let r = min(1.0, max(0.0, base.r * (1.0 - darken) + dark.r * darken + lightShift))
-                let g = min(1.0, max(0.0, base.g * (1.0 - darken) + dark.g * darken + lightShift * 0.94))
-                let b = min(1.0, max(0.0, base.b * (1.0 - darken) + dark.b * darken + lightShift * 0.80))
+                var r = min(1.0, max(0.0, base.r * (1.0 - darken) + dark.r * darken + lightShift))
+                var g = min(1.0, max(0.0, base.g * (1.0 - darken) + dark.g * darken + lightShift * 0.94))
+                var b = min(1.0, max(0.0, base.b * (1.0 - darken) + dark.b * darken + lightShift * 0.80))
+
+                // Blend bright weathered white painted coastal lane stripes softly into the sand
+                if isLanePaint {
+                    r = r * 0.16 + 0.99 * 0.84
+                    g = g * 0.16 + 0.98 * 0.84
+                    b = b * 0.16 + 0.94 * 0.84
+                } else if isOuterStripe {
+                    r = r * 0.45 + 0.98 * 0.55
+                    g = g * 0.45 + 0.95 * 0.55
+                    b = b * 0.45 + 0.88 * 0.55
+                }
 
                 let idx = rowOffset + px * 4
                 pixels[idx] = UInt8(r * 255.0)
@@ -229,7 +248,6 @@ enum ProceduralTextures {
             let cg = ctx.cgContext
             UIColor(hex: 0x1A1E26).setFill()
             cg.fill(CGRect(origin: .zero, size: size))
-            // Bold angled sport/scrambler tire tread blocks
             for row in 0..<12 {
                 let y = CGFloat(row) * (size.height / 12.0)
                 UIColor(hex: 0x0B0E14).setFill()
@@ -250,30 +268,35 @@ enum ProceduralTextures {
             let w = size.width
             let h = size.height
 
-            UIColor(hex: 0xD28E45).setFill()
-            cg.fill(CGRect(origin: .zero, size: size))
-            for i in 0..<16 {
-                let y = CGFloat(i) * (h / 16.0)
-                UIColor(hex: 0x7A471E, alpha: 0.48).setFill()
-                cg.fill(CGRect(x: 0, y: y, width: w, height: 3))
+            // Bold Subway-Surfers-pop red & warm-white striped wooden boardwalk launch planks!
+            let planks = 10
+            let plankH = h / CGFloat(planks)
+            for i in 0..<planks {
+                let y = CGFloat(i) * plankH
+                let isRed = i % 2 == 0
+                UIColor(hex: isRed ? 0xE63946 : 0xFFF8EB).setFill()
+                cg.fill(CGRect(x: 0, y: y, width: w, height: plankH - 4))
+                UIColor(hex: 0x6B3A1E).setFill()
+                cg.fill(CGRect(x: 0, y: y + plankH - 4, width: w, height: 4))
             }
-            for i in 0..<10 {
-                let y = CGFloat(i) * (h / 10.0)
-                (i % 2 == 0 ? UIColor(hex: 0xFF4B2B) : UIColor.white).setFill()
-                cg.fill(CGRect(x: 0, y: y, width: 22, height: h / 10.0))
-                cg.fill(CGRect(x: w - 22, y: y, width: 22, height: h / 10.0))
-            }
-            for idx in 0..<3 {
-                let cy = h * (0.24 + CGFloat(idx) * 0.25)
+
+            // Wooden side edge rails
+            UIColor(hex: 0x8D5524).setFill()
+            cg.fill(CGRect(x: 0, y: 0, width: 14, height: h))
+            cg.fill(CGRect(x: w - 14, y: 0, width: 14, height: h))
+
+            // Bright sunny yellow launch chevrons
+            for idx in 0..<2 {
+                let cy = h * (0.30 + CGFloat(idx) * 0.36)
                 let chev = UIBezierPath()
-                chev.move(to: CGPoint(x: 46, y: cy + 34))
+                chev.move(to: CGPoint(x: 54, y: cy + 32))
                 chev.addLine(to: CGPoint(x: w * 0.5, y: cy - 26))
-                chev.addLine(to: CGPoint(x: w - 46, y: cy + 34))
-                chev.addLine(to: CGPoint(x: w - 46, y: cy + 64))
-                chev.addLine(to: CGPoint(x: w * 0.5, y: cy + 6))
-                chev.addLine(to: CGPoint(x: 46, y: cy + 64))
+                chev.addLine(to: CGPoint(x: w - 54, y: cy + 32))
+                chev.addLine(to: CGPoint(x: w - 54, y: cy + 56))
+                chev.addLine(to: CGPoint(x: w * 0.5, y: cy - 2))
+                chev.addLine(to: CGPoint(x: 54, y: cy + 56))
                 chev.close()
-                UIColor(hex: idx == 0 ? 0xFFE600 : 0xFFFFFF).setFill()
+                UIColor(hex: 0xFFE600).setFill()
                 chev.fill()
             }
         }
@@ -396,8 +419,8 @@ enum ProceduralTextures {
 
 @MainActor
 enum MeshLibrary {
-    static let gemMesh: MeshResource = buildCrystalGem(radius: 0.56, height: 0.92)
-    static let goldGemMesh: MeshResource = buildCrystalGem(radius: 0.72, height: 1.14)
+    static let gemMesh: MeshResource = buildFivePointStar(outerRadius: 0.72, innerRadius: 0.34, depth: 0.24)
+    static let goldGemMesh: MeshResource = buildFivePointStar(outerRadius: 0.96, innerRadius: 0.45, depth: 0.30)
     static let tireMesh: MeshResource = buildTorusTireMesh(majorRadius: 0.255, minorRadius: 0.115, radialSegs: 24, tubeSegs: 12)
     static let rimRingMesh: MeshResource = buildTorusTireMesh(majorRadius: 0.185, minorRadius: 0.032, radialSegs: 20, tubeSegs: 8)
     static let hubMesh: MeshResource = MeshResource.generateCylinder(height: 0.18, radius: 0.095)
@@ -597,18 +620,16 @@ enum MeshLibrary {
         return (try? MeshResource.generate(from: [desc])) ?? MeshResource.generateBox(size: 0.4)
     }
 
-    /// Faceted 8-sided diamond crystal gem mesh (much sharper & jewel-like than a plain 4-sided octahedron).
-    private static func buildCrystalGem(radius r: Float, height h: Float) -> MeshResource {
-        let sides = 6
-        let top = SIMD3<Float>(0, h, 0)
-        let bot = SIMD3<Float>(0, -h * 0.85, 0)
-        let upperRing: [SIMD3<Float>] = (0..<sides).map { i in
-            let a = Float(i) / Float(sides) * Float.pi * 2.0
-            return SIMD3<Float>(cos(a) * r * 0.72, h * 0.36, sin(a) * r * 0.72)
-        }
-        let midRing: [SIMD3<Float>] = (0..<sides).map { i in
-            let a = (Float(i) + 0.35) / Float(sides) * Float.pi * 2.0
-            return SIMD3<Float>(cos(a) * r, -h * 0.05, sin(a) * r)
+    /// Chunky beveled 3D 5-point Golden Star mesh (Subway Surfers / Mario Kart collectible silhouette) with verified outward CCW winding.
+    private static func buildFivePointStar(outerRadius R: Float, innerRadius r: Float, depth d: Float) -> MeshResource {
+        let points = 10
+        let frontApex = SIMD3<Float>(0, 0, d)
+        let backApex = SIMD3<Float>(0, 0, -d)
+
+        let ring: [SIMD3<Float>] = (0..<points).map { k in
+            let angle = Float.pi * 0.5 + Float(k) * (Float.pi * 2.0 / Float(points))
+            let rad = (k % 2 == 0) ? R : r
+            return SIMD3<Float>(cos(angle) * rad, sin(angle) * rad, 0)
         }
 
         var positions: [SIMD3<Float>] = []
@@ -623,19 +644,19 @@ enum MeshLibrary {
             indices.append(contentsOf: [base, base + 1, base + 2])
         }
 
-        for i in 0..<sides {
-            let next = (i + 1) % sides
-            addTri(top, upperRing[next], upperRing[i])
-            addTri(upperRing[i], upperRing[next], midRing[i])
-            addTri(upperRing[next], midRing[next], midRing[i])
-            addTri(midRing[i], midRing[next], bot)
+        for k in 0..<points {
+            let next = (k + 1) % points
+            // Front (+Z) outward facet
+            addTri(frontApex, ring[k], ring[next])
+            // Back (-Z) outward facet
+            addTri(backApex, ring[next], ring[k])
         }
 
-        var desc = MeshDescriptor(name: "FacetedCrystalGem")
+        var desc = MeshDescriptor(name: "FivePointStar")
         desc.positions = MeshBuffer(positions)
         desc.normals = MeshBuffer(normals)
         desc.primitives = .triangles(indices)
-        return (try? MeshResource.generate(from: [desc])) ?? MeshResource.generateBox(size: r)
+        return (try? MeshResource.generate(from: [desc])) ?? MeshResource.generateBox(size: R)
     }
 
     /// Faceted jagged low-poly coastal boulder (real rock geometry with flat per-facet normals, never a box!).
@@ -1206,28 +1227,131 @@ enum MeshLibrary {
             }
 
         case .gem, .goldGem:
-            let isGold = item.kind == .goldGem
-            var gemMat = PhysicallyBasedMaterial()
-            gemMat.baseColor = .init(tint: UIColor(hex: isGold ? 0xFFD93D : 0x00F0FF))
-            gemMat.emissiveColor = .init(color: UIColor(hex: isGold ? 0xFFB703 : 0x06D6F0))
-            gemMat.emissiveIntensity = 1.6
-            gemMat.roughness = .init(floatLiteral: 0.08)
-            gemMat.metallic = .init(floatLiteral: 0.35)
-            gemMat.clearcoat = .init(floatLiteral: 1.0)
+            let isSuper = item.kind == .goldGem
+            var starMat = PhysicallyBasedMaterial()
+            starMat.baseColor = .init(tint: UIColor(hex: isSuper ? 0xFFF3B0 : 0xFFD426))
+            starMat.emissiveColor = .init(color: UIColor(hex: isSuper ? 0x22F5FF : 0xFFA200))
+            starMat.emissiveIntensity = isSuper ? 2.1 : 1.45
+            starMat.roughness = .init(floatLiteral: 0.14)
+            starMat.metallic = .init(floatLiteral: 0.65)
+            starMat.clearcoat = .init(floatLiteral: 1.0)
 
-            let gem = ModelEntity(mesh: isGold ? goldGemMesh : gemMesh, materials: [gemMat])
-            root.addChild(gem)
+            let star = ModelEntity(mesh: isSuper ? goldGemMesh : gemMesh, materials: [starMat])
+            root.addChild(star)
 
-            // Soft feathered luminous glow on the sand directly below (using true alpha mask!)
+            // Soft feathered luminous golden glow on the sandbar below the star
             let haloMat = softTransparentMaterial(
-                color: UIColor(hex: isGold ? 0xFFE066 : 0x38F2E6),
-                opacityScale: 0.62,
+                color: UIColor(hex: isSuper ? 0x38F2E6 : 0xFFE066),
+                opacityScale: isSuper ? 0.72 : 0.56,
                 mask: ProceduralTextures.ringGlowMask
             )
             let ring = ModelEntity(mesh: gemHaloQuadMesh, materials: [haloMat])
-            ring.position = SIMD3<Float>(0, -0.60, 0)
+            ring.position = SIMD3<Float>(0, -0.68, 0)
             root.addChild(ring)
         }
+        return root
+    }
+
+    /// Subway-Surfers-inspired tall wooden boardwalk poles spanning the sandbar with colorful sagging festival pennant flags overhead!
+    static func buildPennantArch(halfSpan: Float) -> Entity {
+        let root = Entity()
+        let poleMat = SimpleMaterial(color: UIColor(hex: 0x8D5524), roughness: .float(0.84), isMetallic: false)
+        let capMat = SimpleMaterial(color: UIColor(hex: 0xF5C249), roughness: .float(0.35), isMetallic: true)
+        let ropeMat = SimpleMaterial(color: UIColor(hex: 0xFEF3C7), roughness: .float(0.9), isMetallic: false)
+        let flagHexes: [UInt32] = [0xFF4B2B, 0xFFE135, 0x06D6A0, 0x38BDF8, 0xFF7B00, 0xF43F5E, 0xA855F7]
+
+        let poleH: Float = 8.4
+        for side: Float in [-1, 1] {
+            let pole = ModelEntity(mesh: MeshResource.generateCylinder(height: poleH, radius: 0.24), materials: [poleMat])
+            pole.position = SIMD3<Float>(side * halfSpan, poleH * 0.5, 0)
+            root.addChild(pole)
+
+            let cap = ModelEntity(mesh: MeshResource.generateSphere(radius: 0.32), materials: [capMat])
+            cap.position = SIMD3<Float>(side * halfSpan, poleH + 0.12, 0)
+            root.addChild(cap)
+        }
+
+        // Cross cable & 9 vibrant sagging triangular festival pennants
+        let count = 9
+        for i in 0..<count {
+            let t = Float(i + 1) / Float(count + 1)
+            let x = -halfSpan + t * (halfSpan * 2.0)
+            let sag = sin(t * Float.pi) * 1.35
+            let y = poleH - 0.65 - sag
+
+            let flagMat = UnlitMaterial(color: UIColor(hex: flagHexes[i % flagHexes.count]))
+            let pennant = ModelEntity(mesh: MeshResource.generateCone(height: 1.25, radius: 0.58), materials: [flagMat])
+            pennant.scale = SIMD3<Float>(1.0, 1.0, 0.18)
+            pennant.orientation = simd_quatf(angle: .pi, axis: SIMD3<Float>(0, 0, 1))
+            pennant.position = SIMD3<Float>(x, y - 0.58, 0)
+            root.addChild(pennant)
+        }
+
+        let bar = ModelEntity(mesh: MeshResource.generateCylinder(height: halfSpan * 2.0, radius: 0.06), materials: [ropeMat])
+        bar.orientation = simd_quatf(angle: .pi * 0.5, axis: SIMD3<Float>(0, 0, 1))
+        bar.position = SIMD3<Float>(0, poleH - 0.85, 0)
+        root.addChild(bar)
+
+        return root
+    }
+
+    /// Colorful Subway-Surfers-style coastal wooden surf shack on pier stilts with striped awning & surfboard!
+    static func buildSurfShack(seed: Int, facingSign: Float) -> Entity {
+        let root = Entity()
+        let wallHexes: [UInt32] = [0x17B8C8, 0xFFD166, 0xFF6B6B, 0x72D687, 0xF59E0B]
+        let roofHexes: [UInt32] = [0xA45A2A, 0xE63946, 0x1D4ED8, 0xD97706]
+
+        let woodMat = SimpleMaterial(color: UIColor(hex: 0xB8824E), roughness: .float(0.84), isMetallic: false)
+        let darkWoodMat = SimpleMaterial(color: UIColor(hex: 0x6B4226), roughness: .float(0.88), isMetallic: false)
+        let wallMat = SimpleMaterial(color: UIColor(hex: wallHexes[abs(seed) % wallHexes.count]), roughness: .float(0.68), isMetallic: false)
+        let roofMat = SimpleMaterial(color: UIColor(hex: roofHexes[abs(seed + 1) % roofHexes.count]), roughness: .float(0.72), isMetallic: false)
+        let whiteMat = SimpleMaterial(color: UIColor(hex: 0xFFFDF8), roughness: .float(0.55), isMetallic: false)
+        let stripeRedMat = SimpleMaterial(color: UIColor(hex: 0xEF4444), roughness: .float(0.5), isMetallic: false)
+
+        // Elevated wooden pier platform & 4 stilts resting in the turquoise lagoon
+        let deck = ModelEntity(mesh: MeshResource.generateBox(width: 7.4, height: 0.36, depth: 7.2, cornerRadius: 0.06), materials: [woodMat])
+        deck.position = SIMD3<Float>(0, 1.35, 0)
+        root.addChild(deck)
+
+        for sx: Float in [-3.1, 3.1] {
+            for sz: Float in [-3.0, 3.0] {
+                let stilt = ModelEntity(mesh: MeshResource.generateCylinder(height: 2.2, radius: 0.22), materials: [darkWoodMat])
+                stilt.position = SIMD3<Float>(sx, 0.35, sz)
+                root.addChild(stilt)
+            }
+        }
+
+        // Brightly painted shack cabin
+        let cabin = ModelEntity(mesh: MeshResource.generateBox(width: 4.8, height: 3.6, depth: 4.8, cornerRadius: 0.12), materials: [wallMat])
+        cabin.position = SIMD3<Float>(-facingSign * 0.5, 3.3, 0)
+        root.addChild(cabin)
+
+        // Sloped overhang roof
+        let roof = ModelEntity(mesh: MeshResource.generateBox(width: 6.0, height: 0.45, depth: 5.8, cornerRadius: 0.10), materials: [roofMat])
+        roof.position = SIMD3<Float>(-facingSign * 0.5, 5.3, 0)
+        roof.orientation = simd_quatf(angle: facingSign * 0.16, axis: SIMD3<Float>(0, 0, 1))
+        root.addChild(roof)
+
+        // Doorway facing the sandbar track + red-and-white striped beach awning
+        let door = ModelEntity(mesh: MeshResource.generateBox(width: 0.18, height: 2.3, depth: 1.5, cornerRadius: 0.04), materials: [darkWoodMat])
+        door.position = SIMD3<Float>(facingSign * 1.92, 2.65, 0)
+        root.addChild(door)
+
+        for i in 0..<5 {
+            let awMat = (i % 2 == 0) ? stripeRedMat : whiteMat
+            let slat = ModelEntity(mesh: MeshResource.generateBox(width: 1.8, height: 0.12, depth: 0.88, cornerRadius: 0.03), materials: [awMat])
+            slat.position = SIMD3<Float>(facingSign * 2.55, 4.15, Float(i - 2) * 0.90)
+            slat.orientation = simd_quatf(angle: -facingSign * 0.34, axis: SIMD3<Float>(0, 0, 1))
+            root.addChild(slat)
+        }
+
+        // Bright leaning surfboard on the front pier deck!
+        let boardMat = SimpleMaterial(color: UIColor(hex: wallHexes[abs(seed + 2) % wallHexes.count]), roughness: .float(0.22), isMetallic: false)
+        let board = ModelEntity(mesh: MeshResource.generateBox(width: 0.14, height: 2.4, depth: 0.62, cornerRadius: 0.24), materials: [boardMat])
+        board.position = SIMD3<Float>(facingSign * 2.2, 2.7, 2.2)
+        board.orientation = simd_quatf(angle: facingSign * 0.22, axis: SIMD3<Float>(0, 0, 1))
+        root.addChild(board)
+
         return root
     }
 }

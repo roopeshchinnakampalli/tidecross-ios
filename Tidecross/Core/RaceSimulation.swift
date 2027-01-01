@@ -92,6 +92,7 @@ struct RaceSummary {
     let washedOut: Bool
     let tideLeadSeconds: Float
     let medal: Medal
+    let victoryStars: Int
     let gemsCollected: Int
     let goldGemsCollected: Int
     let knocks: Int
@@ -100,6 +101,8 @@ struct RaceSummary {
     let gemPoints: Int
     let bonusPoints: Int
     let totalPointsEarned: Int
+    let xpEarned: Int
+    let chestBonusPoints: Int
     let isNewBest: Bool
 }
 
@@ -226,11 +229,27 @@ final class RaceSimulation {
     func buildSummary(isNewBest: Bool) -> RaceSummary {
         let washed = player.state == .washed
         let finalRank = rank
-        let placementTable = [320, 220, 150, 110, 85, 65, 50, 40]
+        let placementTable = [350, 240, 175, 130, 100, 80, 65, 50]
         let placementPts = washed ? 0 : (placementTable[min(max(0, finalRank - 1), placementTable.count - 1)])
         let gemPts = livePoints
-        let bonusPts = knocks * 30 + closeCalls * 15
+        let bonusPts = knocks * 35 + closeCalls * 15
         let total = placementPts + gemPts + bonusPts
+
+        // Rewarding 1-3 Victory Stars rating based on placement + star haul
+        let vStars: Int
+        if washed {
+            vStars = (player.d > course.length * 0.45 || gems >= 12) ? 1 : 0
+        } else if finalRank == 1 || (finalRank <= 2 && gems >= 20) {
+            vStars = 3
+        } else if finalRank <= 4 || gems >= 14 {
+            vStars = 2
+        } else {
+            vStars = 1
+        }
+
+        let xp = max(45, (washed ? 45 : (190 - (finalRank - 1) * 16)) + gems * 4 + knocks * 25 + (isNewBest ? 60 : 0))
+        let chestBase = vStars == 3 ? 260 : (vStars == 2 ? 190 : 130)
+        let chestBonus = chestBase + rng.nextInt(9) * 25
 
         return RaceSummary(
             track: track,
@@ -240,6 +259,7 @@ final class RaceSimulation {
             washedOut: washed,
             tideLeadSeconds: max(0, tideSeconds),
             medal: Medal.from(rank: finalRank, washedOut: washed),
+            victoryStars: vStars,
             gemsCollected: gems,
             goldGemsCollected: goldGems,
             knocks: knocks,
@@ -248,6 +268,8 @@ final class RaceSimulation {
             gemPoints: gemPts,
             bonusPoints: bonusPts,
             totalPointsEarned: total,
+            xpEarned: xp,
+            chestBonusPoints: chestBonus,
             isNewBest: isNewBest
         )
     }
@@ -387,17 +409,17 @@ final class RaceSimulation {
 
             switch item.kind {
             case .gem, .goldGem:
-                if r.isPlayer && !item.taken && abs(r.d - item.d) < 1.8 && dx < 1.55 && abs(r.y - item.y) < 2.6 {
+                if r.isPlayer && !item.taken && abs(r.d - item.d) < 2.25 && dx < 2.05 && abs(r.y - item.y) < 2.85 {
                     item.taken = true
                     gems += 1
                     let isGold = item.kind == .goldGem
                     if isGold { goldGems += 1 }
-                    gemCombo = min(10, gemCombo + 1)
-                    comboTimer = 3.2
+                    gemCombo = min(15, gemCombo + 1)
+                    comboTimer = 3.5
                     let basePts = isGold ? 75 : 25
                     let pts = basePts + (gemCombo >= 3 ? gemCombo * 5 : 0)
                     livePoints += pts
-                    r.surge = min(1, r.surge + (isGold ? 0.14 : 0.045))
+                    r.surge = min(1, r.surge + (isGold ? 0.15 : 0.05))
                     events.append(.gem(isGold: isGold, points: pts, combo: gemCombo))
                 }
 

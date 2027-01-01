@@ -41,10 +41,10 @@ struct GarageOverlayView: View {
 
                 Spacer()
 
-                ArcadeStatPill(borderColor: Color(hex: 0x38F2E6)) {
-                    Image(systemName: "diamond.fill")
+                ArcadeStatPill(borderColor: Color(hex: 0xFACC15)) {
+                    Image(systemName: "star.fill")
                         .font(.system(size: 13, weight: .black))
-                        .foregroundStyle(Color(hex: 0x38F2E6))
+                        .foregroundStyle(Color(hex: 0xFFE45E))
                     Text("\(points.formatted())")
                         .font(.system(size: 14, weight: .black, design: .rounded))
                         .monospacedDigit()
@@ -117,7 +117,7 @@ struct GarageOverlayView: View {
                     )
 
                 ArcadeStatPill(borderColor: Color(hex: 0x38F2E6)) {
-                    Image(systemName: "diamond.fill").foregroundStyle(Color(hex: 0x38F2E6))
+                    Image(systemName: "star.fill").foregroundStyle(Color(hex: 0x38F2E6))
                     Text("\(points.formatted()) PTS")
                         .font(.system(size: 14, weight: .black, design: .rounded))
                         .foregroundStyle(.white)
@@ -249,9 +249,9 @@ struct GarageOverlayView: View {
 
                             if let cost {
                                 HStack(spacing: 3) {
-                                    Image(systemName: "diamond.fill")
+                                    Image(systemName: "star.fill")
                                         .font(.system(size: 8.5))
-                                        .foregroundStyle(Color(hex: 0x22F5FF))
+                                        .foregroundStyle(Color(hex: 0xFFE45E))
                                     Text("\(cost)")
                                         .font(.system(size: 11, weight: .black, design: .rounded))
                                         .monospacedDigit()
@@ -296,7 +296,7 @@ struct GarageOverlayView: View {
                         .italic()
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
-                    Image(systemName: isEquipped ? "play.fill" : (isUnlocked ? "checkmark.circle.fill" : "diamond.fill"))
+                    Image(systemName: isEquipped ? "play.fill" : (isUnlocked ? "checkmark.circle.fill" : "star.fill"))
                         .font(.system(size: 15, weight: .black))
                 }
                 .foregroundStyle(.white)

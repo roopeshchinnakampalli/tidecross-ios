@@ -53,6 +53,7 @@ final class TidecrossSceneController {
     private var camX: Float = 0
     private var camShake: Float = 0
     private var animTime: Float = 0
+    private var lastPlayerPos = SIMD3<Float>(0, 0.8, 0)
 
     var viewMode: SceneViewMode = .home
     var isPortrait: Bool = true
@@ -208,8 +209,35 @@ final class TidecrossSceneController {
         surfboards.orientation = simd_quatf(angle: 0.35, axis: SIMD3<Float>(0, 1, 0))
         worldContainer.addChild(surfboards)
 
-        // Roadside racing flags & curve chevron signs every 38m (gives dramatic speed sensation & turn readability!)
-        var markerD: Float = 36
+        // Overhead colorful festival pennant banner arches spanning the sandbar (Subway Surfers speed thrill!)
+        var archD: Float = 52
+        while archD < course.length - 60 {
+            let cx = course.center(at: archD)
+            let hw = course.halfWidth(at: archD)
+            let slope = course.slope(at: archD)
+            let arch = MeshLibrary.buildPennantArch(halfSpan: hw + 1.45)
+            arch.position = SIMD3<Float>(cx, -0.05, -archD)
+            arch.orientation = simd_quatf(angle: atan2(-slope, 1.0), axis: SIMD3<Float>(0, 1, 0))
+            worldContainer.addChild(arch)
+            archD += 108
+        }
+
+        // Colorful painted wooden surf shacks on pier stilts flanking the shallow turquoise lagoon
+        var shackD: Float = 24
+        var shackIdx = 0
+        while shackD < course.length - 50 {
+            let cx = course.center(at: shackD)
+            let hw = course.halfWidth(at: shackD)
+            let side: Float = (shackIdx % 2 == 0) ? -1 : 1
+            let shack = MeshLibrary.buildSurfShack(seed: shackIdx * 3 + track.seed, facingSign: -side)
+            shack.position = SIMD3<Float>(cx + side * (hw + 6.4), -0.32, -shackD)
+            worldContainer.addChild(shack)
+            shackD += 78
+            shackIdx += 1
+        }
+
+        // Roadside racing flags & curve chevron signs every 42m
+        var markerD: Float = 38
         var mIdx = 0
         while markerD < course.length - 40 {
             let cx = course.center(at: markerD)
@@ -227,7 +255,7 @@ final class TidecrossSceneController {
                 marker.orientation = simd_quatf(angle: side > 0 ? -0.35 : 0.35, axis: SIMD3<Float>(0, 1, 0))
             }
             worldContainer.addChild(marker)
-            markerD += 38
+            markerD += 42
             mIdx += 1
         }
 
@@ -418,6 +446,10 @@ final class TidecrossSceneController {
                 dt: dt
             )
 
+            if rider.isPlayer {
+                lastPlayerPos = pos + SIMD3<Float>(0, 0.9, 0)
+            }
+
             // Emit wispy golden sand dust or turquoise water mist behind the rear tire
             if rider.isPlayer && rider.v > 14 && rider.y < 0.18 {
                 let spawnPos = pos + SIMD3<Float>(Float.random(in: -0.18...0.18), 0.22, 1.05)
@@ -425,7 +457,7 @@ final class TidecrossSceneController {
             }
         }
 
-        animateGems(nearD: p.d, range: 240)
+        animateGems(nearD: p.d, range: 240, playerPos: lastPlayerPos, dt: dt)
 
         let tideCenter = course.center(at: max(0, race.tide))
         let waveBob = sin(animTime * 4.5) * 0.28
@@ -456,16 +488,34 @@ final class TidecrossSceneController {
         updateSpray(dt: dt, cameraEye: eye)
     }
 
-    private func animateGems(nearD: Float, range: Float) {
-        let spin = simd_quatf(angle: animTime * 3.0, axis: SIMD3<Float>(0, 1, 0))
-        let bob = sin(animTime * 4.4) * 0.16
+    func triggerStarBurst(isSuper: Bool) {
+        let count = isSuper ? 8 : 5
+        for _ in 0..<count {
+            let jitter = SIMD3<Float>(Float.random(in: -0.45...0.45), Float.random(in: -0.1...0.55), Float.random(in: -0.4...0.4))
+            spawnSpray(at: lastPlayerPos + jitter, isWater: isSuper)
+        }
+    }
+
+    private func animateGems(nearD: Float, range: Float, playerPos: SIMD3<Float>? = nil, dt: Float = 0.016) {
+        let spin = simd_quatf(angle: animTime * 3.2, axis: SIMD3<Float>(0, 1, 0))
+        let bob = sin(animTime * 4.5) * 0.16
         for pair in itemEntities {
             let item = pair.item
             let visible = !item.taken && abs(item.d - nearD) < range
             pair.entity.isEnabled = visible
             if visible && (item.kind == .gem || item.kind == .goldGem) {
                 pair.entity.orientation = spin
-                pair.entity.position.y = item.y + 0.78 + bob
+                if let playerPos {
+                    let delta = playerPos - pair.entity.position
+                    let distSq = simd_length_squared(delta)
+                    // Smooth Subway-Surfers-style magnetic zip into the rider as you sweep close!
+                    if distSq < 49.0 {
+                        let pull = min(1.0, dt * 11.5)
+                        pair.entity.position += delta * pull
+                        continue
+                    }
+                }
+                pair.entity.position.y = item.y + 0.85 + bob
             }
         }
     }

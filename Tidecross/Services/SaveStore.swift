@@ -24,6 +24,7 @@ struct TrackRecord: Codable, Equatable {
 
 struct PlayerProfile: Codable, Equatable {
     var points: Int = 0
+    var riderXP: Int = 0
     var totalGems: Int = 0
     var totalKnocks: Int = 0
     var unlockedBikeIDs: [String] = [GameCatalog.bikes[0].id]
@@ -38,6 +39,28 @@ struct PlayerProfile: Codable, Equatable {
     var steeringMode: SteeringMode = .thumbDrag
     var steeringSensitivity: Double = 1.0
     var updatedAt: TimeInterval = Date().timeIntervalSince1970
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        points = try c.decodeIfPresent(Int.self, forKey: .points) ?? 0
+        riderXP = try c.decodeIfPresent(Int.self, forKey: .riderXP) ?? 0
+        totalGems = try c.decodeIfPresent(Int.self, forKey: .totalGems) ?? 0
+        totalKnocks = try c.decodeIfPresent(Int.self, forKey: .totalKnocks) ?? 0
+        unlockedBikeIDs = try c.decodeIfPresent([String].self, forKey: .unlockedBikeIDs) ?? [GameCatalog.bikes[0].id]
+        equippedBikeID = try c.decodeIfPresent(String.self, forKey: .equippedBikeID) ?? GameCatalog.bikes[0].id
+        paintID = try c.decodeIfPresent(String.self, forKey: .paintID) ?? GameCatalog.paints[0].id
+        selectedTrackID = try c.decodeIfPresent(String.self, forKey: .selectedTrackID) ?? GameCatalog.tracks[0].id
+        bikeUpgrades = try c.decodeIfPresent([String: BikeUpgrades].self, forKey: .bikeUpgrades) ?? [:]
+        trackRecords = try c.decodeIfPresent([String: TrackRecord].self, forKey: .trackRecords) ?? [:]
+        musicEnabled = try c.decodeIfPresent(Bool.self, forKey: .musicEnabled) ?? true
+        sfxEnabled = try c.decodeIfPresent(Bool.self, forKey: .sfxEnabled) ?? true
+        hapticsEnabled = try c.decodeIfPresent(Bool.self, forKey: .hapticsEnabled) ?? true
+        steeringMode = try c.decodeIfPresent(SteeringMode.self, forKey: .steeringMode) ?? .thumbDrag
+        steeringSensitivity = try c.decodeIfPresent(Double.self, forKey: .steeringSensitivity) ?? 1.0
+        updatedAt = try c.decodeIfPresent(TimeInterval.self, forKey: .updatedAt) ?? Date().timeIntervalSince1970
+    }
 }
 
 @MainActor
@@ -76,11 +99,54 @@ final class SaveStore {
         profile.trackRecords.values.filter { $0.medal == .gold }.count
     }
 
+    /// Computes Rider Level, current XP within this level, and XP required to level up.
+    static func levelProgress(for totalXP: Int) -> (level: Int, current: Int, needed: Int) {
+        var rem = max(0, totalXP)
+        var lvl = 1
+        while true {
+            let need = 350 + (lvl - 1) * 150
+            if rem < need {
+                return (lvl, rem, need)
+            }
+            rem -= need
+            lvl += 1
+        }
+    }
+
+    var riderLevel: Int { Self.levelProgress(for: profile.riderXP).level }
+    var riderXPInLevel: Int { Self.levelProgress(for: profile.riderXP).current }
+    var riderXPNeeded: Int { Self.levelProgress(for: profile.riderXP).needed }
+
+    /// True whenever the player has enough points to unlock a new bike OR buy an upgrade on their equipped bike.
+    var hasAffordableUpgradeOrBike: Bool {
+        let pts = profile.points
+        if GameCatalog.bikes.contains(where: { !isBikeUnlocked($0.id) && pts >= $0.price }) {
+            return true
+        }
+        let eq = equippedBike
+        let up = upgrades(for: eq.id)
+        return UpgradeCategory.allCases.contains { cat in
+            if let cost = up.nextCost(for: cat, bikeBasePrice: eq.price) {
+                return pts >= cost
+            }
+            return false
+        }
+    }
+
     @discardableResult
-    func recordRaceResult(_ summary: RaceSummary) -> Bool {
+    func recordRaceResult(_ summary: RaceSummary) -> (isNewBest: Bool, leveledUp: Bool, levelBonus: Int) {
+        let oldLevel = riderLevel
         profile.points += summary.totalPointsEarned
+        profile.riderXP += summary.xpEarned
         profile.totalGems += summary.gemsCollected
         profile.totalKnocks += summary.knocks
+
+        let newLevel = riderLevel
+        let levelsGained = max(0, newLevel - oldLevel)
+        let levelBonus = levelsGained * 250
+        if levelBonus > 0 {
+            profile.points += levelBonus
+        }
 
         var improved = false
         if !summary.washedOut {
@@ -101,7 +167,13 @@ final class SaveStore {
             }
         }
         persist()
-        return improved
+        return (improved, levelsGained > 0, levelBonus)
+    }
+
+    func claimBonusChest(points: Int) {
+        guard points > 0 else { return }
+        profile.points += points
+        persist()
     }
 
     @discardableResult
@@ -183,6 +255,7 @@ final class SaveStore {
     private static func merge(local: PlayerProfile, cloud: PlayerProfile) -> PlayerProfile {
         var merged = local.updatedAt >= cloud.updatedAt ? local : cloud
         merged.points = max(local.points, cloud.points)
+        merged.riderXP = max(local.riderXP, cloud.riderXP)
         merged.totalGems = max(local.totalGems, cloud.totalGems)
         merged.totalKnocks = max(local.totalKnocks, cloud.totalKnocks)
         merged.unlockedBikeIDs = Array(Set(local.unlockedBikeIDs).union(cloud.unlockedBikeIDs))

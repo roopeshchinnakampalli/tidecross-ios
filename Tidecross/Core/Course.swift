@@ -117,14 +117,15 @@ final class Course {
             nextId += 1
         }
 
-        // Welcome ribbon of Sea Gems near the start so players immediately feel the gem-collecting loop!
-        for i in 0..<4 {
-            add(.gem, d: 62 + Float(i) * 5.2, x: Float(i - 1) * 0.7, r: 0.95, y: 0.55)
+        // Welcome Subway-Surfers-style sweeping 5-Star trail right off the starting line!
+        for i in 0..<5 {
+            add(.gem, d: 52 + Float(i) * 4.6, x: Float(i - 2) * 0.75, r: 1.05, y: 0.65)
         }
 
-        var d: Float = 125
-        while d < length - 95 {
+        var d: Float = 115
+        while d < length - 90 {
             let w = max(2.8, halfWidth(at: d) - CourseMath.edgeWidth)
+            let laneOffset = w * 0.54
             var pick = rng.nextInt(6)
             if pick == lastPick { pick = (pick + 1) % 6 }
             lastPick = pick
@@ -132,66 +133,67 @@ final class Course {
 
             switch pick {
             case 0:
-                // Single obstacle + flanking gem trail
-                let obsX = side * rng.nextFloat() * w * 0.55
-                add(mainObstacle, d: d, x: obsX, r: 0.9 + rng.nextFloat() * 0.45)
-                let gemX = -side * w * 0.45
-                for i in 0..<3 {
-                    add(.gem, d: d - 4 + Float(i) * 4.5, x: gemX, r: 0.95, y: 0.55)
+                // Single obstacle + juicy 5-Star trail in the open lane
+                let obsX = side * laneOffset
+                add(mainObstacle, d: d, x: obsX, r: 0.9 + rng.nextFloat() * 0.4)
+                let starX = -side * laneOffset
+                for i in 0..<5 {
+                    add(.gem, d: d - 8 + Float(i) * 4.2, x: starX, r: 1.05, y: 0.65)
                 }
 
             case 1:
-                // Gate of two obstacles with a high-reward center gem line + Gold Gem at the exit
-                add(mainObstacle, d: d, x: -w * 0.62, r: 0.95)
-                add(mainObstacle, d: d + 3, x: w * 0.62, r: 1.05)
-                for i in 0..<3 {
-                    add(.gem, d: d - 4 + Float(i) * 3.8, x: 0, r: 0.95, y: 0.55)
+                // Twin side obstacles with a gleaming center 4-Star runway + Super Star finale!
+                add(mainObstacle, d: d, x: -w * 0.65, r: 0.95)
+                add(mainObstacle, d: d + 3, x: w * 0.65, r: 1.05)
+                for i in 0..<4 {
+                    add(.gem, d: d - 6 + Float(i) * 3.8, x: 0, r: 1.05, y: 0.65)
                 }
-                add(.goldGem, d: d + 8.5, x: 0, r: 1.15, y: 0.75)
+                add(.goldGem, d: d + 10.0, x: 0, r: 1.25, y: 0.85)
 
             case 2:
-                // Shallow tide pool + opposite obstacle + gems skirting the pool
-                add(.pool, d: d, x: side * w * 0.38, r: 2.3)
-                add(mainObstacle, d: d + 14, x: -side * w * 0.45, r: 0.9)
-                for i in 0..<3 {
-                    add(.gem, d: d - 3 + Float(i) * 4.0, x: -side * w * 0.42, r: 0.95, y: 0.55)
+                // Shallow tide pool + opposite obstacle + 5-Star lane ribbon skirting the pool
+                add(.pool, d: d, x: side * laneOffset * 0.8, r: 2.3)
+                add(mainObstacle, d: d + 16, x: -side * laneOffset, r: 0.9)
+                for i in 0..<5 {
+                    add(.gem, d: d - 6 + Float(i) * 3.9, x: -side * laneOffset * 0.95, r: 1.05, y: 0.65)
                 }
 
             case 3:
-                // Driftwood jump ramp with an airborne arc of Sea Gems + Gold Gem at the apex!
-                let x = side * w * 0.34
-                add(.ramp, d: d, x: x, r: 1.8)
+                // Red-and-white jump ramp with a glorious 5-Star airborne rainbow arc + Super Star peak!
+                let x = side * laneOffset * 0.72
+                add(.ramp, d: d, x: x, r: 1.9)
                 for i in 0..<5 {
                     let frac = Float(i) / 4.0
-                    let arcY = 0.7 + sin(frac * .pi) * 2.1
+                    let arcY = 0.85 + sin(frac * .pi) * 2.25
                     let kind: CourseItemKind = (i == 2) ? .goldGem : .gem
-                    add(kind, d: d + 6.5 + Float(i) * 3.4, x: x, r: 1.2, y: arcY)
+                    add(kind, d: d + 5.8 + Float(i) * 3.4, x: x, r: 1.3, y: arcY)
                 }
                 add(.rock, d: d + 15.0, x: x, r: 0.9)
-                add(.rock, d: d + 15.6, x: x - side * 3.2, r: 0.8)
+                add(.rock, d: d + 15.6, x: x - side * 3.3, r: 0.8)
                 d += 14
 
             case 4:
-                // High-risk wet-sand edge line packed with Sea Gems & a Gold Gem finish!
-                for i in 0..<5 {
-                    let at = d + Float(i) * 4.2
-                    let edgeX = side * (halfWidth(at: at) - CourseMath.edgeWidth * 0.55)
-                    let kind: CourseItemKind = (i == 4) ? .goldGem : .gem
-                    add(kind, d: at, x: edgeX, r: 1.0, y: 0.6)
+                // Sweeping S-curve 6-Star trail hugging the wet sand edge for Surge + Star Streak!
+                for i in 0..<6 {
+                    let at = d + Float(i) * 4.0
+                    let edgeX = side * (halfWidth(at: at) - CourseMath.edgeWidth * 0.52)
+                    let kind: CourseItemKind = (i == 5) ? .goldGem : .gem
+                    add(kind, d: at, x: edgeX, r: 1.1, y: 0.65)
                 }
-                add(mainObstacle, d: d + 10, x: side * w * 0.15, r: 1.05)
+                add(mainObstacle, d: d + 10, x: -side * laneOffset * 0.35, r: 1.0)
 
             default:
-                // Slalom chicane with gems weaving between posts
+                // Slalom chicane weaving between Star lines
                 for i in 0..<3 {
                     let s: Float = (i % 2 == 1 ? -1 : 1) * side
-                    add(mainObstacle, d: d + Float(i) * 11, x: s * w * 0.42, r: 0.85)
-                    add(.gem, d: d + Float(i) * 11 + 5.5, x: -s * w * 0.35, r: 0.95, y: 0.55)
+                    add(mainObstacle, d: d + Float(i) * 12, x: s * laneOffset, r: 0.85)
+                    add(.gem, d: d + Float(i) * 12 + 4.0, x: -s * laneOffset * 0.85, r: 1.05, y: 0.65)
+                    add(.gem, d: d + Float(i) * 12 + 8.0, x: -s * laneOffset * 0.85, r: 1.05, y: 0.65)
                 }
                 d += 18
             }
 
-            d += track.spacing * (0.8 + rng.nextFloat() * 0.48)
+            d += track.spacing * (0.76 + rng.nextFloat() * 0.44)
         }
 
         items.sort { $0.d < $1.d }
