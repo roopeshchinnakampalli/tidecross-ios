@@ -106,7 +106,7 @@ final class TidecrossSceneController {
                 ?? Bundle.main.url(forResource: "CoastalSky", withExtension: "hdr"),
                let src = CGImageSourceCreateWithURL(url as CFURL, nil),
                let cgImg = CGImageSourceCreateImageAtIndex(src, 0, nil) {
-                loaded = try? await EnvironmentResource(equirectangular: cgImg)
+                loaded = try? await EnvironmentResource(equirectangular: cgImg, withName: "CoastalSky")
             }
             guard let env = loaded else { return }
             self.environmentResource = env
