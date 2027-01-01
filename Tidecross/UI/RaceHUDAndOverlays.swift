@@ -567,7 +567,6 @@ struct FinishOverlayView: View {
 
     var body: some View {
         ZStack {
-            // Warm celebratory backdrop tint + colorful raining confetti!
             LinearGradient(
                 colors: [Color(hex: 0x091A33).opacity(0.72), Color(hex: 0x061022).opacity(0.84)],
                 startPoint: .top,
@@ -580,7 +579,6 @@ struct FinishOverlayView: View {
 
                 ScrollView(.vertical, showsIndicators: false) {
                     VStack(spacing: 12) {
-                        // 1. HUGE SEQUENTIAL 3-STAR SLAM (★ ★ ★)
                         HStack(alignment: .bottom, spacing: 10) {
                             victoryStar(index: 1, earned: summary.victoryStars >= 1, size: 50, tilt: -14)
                             victoryStar(index: 2, earned: summary.victoryStars >= 2, size: 64, tilt: 0)
@@ -589,229 +587,9 @@ struct FinishOverlayView: View {
                         }
                         .padding(.top, 12)
 
-                        // 2. GOLDEN VICTORY RIBBON BANNER + NEW RECORD STAMP
-                        ZStack(alignment: .topTrailing) {
-                            VStack(spacing: 2) {
-                                OutlinedArcadeText(
-                                    text: summary.washedOut ? "WASHED OUT!" : "\(GameViewModel.ordinal(summary.rank).uppercased()) PLACE!",
-                                    fontSize: 34,
-                                    fillTop: summary.washedOut ? Color(hex: 0xFCA5A5) : Color(hex: 0xFFFAD1),
-                                    fillBottom: summary.washedOut ? Color(hex: 0xEF4444) : Color(hex: 0xFFA21A),
-                                    strokeWidth: 2.2
-                                )
-                                Text(
-                                    summary.washedOut
-                                        ? "Reached \(Int(summary.distanceCovered)) m — keep upgrading!"
-                                        : "Beat the tide by \(String(format: "%.1f", summary.tideLeadSeconds))s • \(GameViewModel.formatTime(summary.finishTime))"
-                                )
-                                .font(.system(size: 12.5, weight: .bold, design: .rounded))
-                                .foregroundStyle(Color(hex: 0xBAE6FD))
-                            }
-                            .padding(.horizontal, 22)
-                            .padding(.vertical, 8)
-                            .background(
-                                Capsule()
-                                    .fill(
-                                        LinearGradient(
-                                            colors: summary.washedOut
-                                                ? [Color(hex: 0x7F1D1D).opacity(0.9), Color(hex: 0x450A0A).opacity(0.95)]
-                                                : [Color(hex: 0xB45309).opacity(0.9), Color(hex: 0x78350F).opacity(0.95)],
-                                            startPoint: .top,
-                                            endPoint: .bottom
-                                        )
-                                    )
-                            )
-                            .overlay(Capsule().stroke(Color(hex: 0xFDE047), lineWidth: 2.5))
-
-                            if summary.isNewBest {
-                                Text("NEW RECORD!")
-                                    .font(.system(size: 10, weight: .black, design: .rounded))
-                                    .foregroundStyle(Color(hex: 0x261502))
-                                    .padding(.horizontal, 8)
-                                    .padding(.vertical, 3)
-                                    .background(Color(hex: 0xFFE45E), in: Capsule())
-                                    .overlay(Capsule().stroke(Color(hex: 0x0E1F38), lineWidth: 1.5))
-                                    .rotationEffect(.degrees(9))
-                                    .offset(x: 8, y: -10)
-                            }
-                        }
-
-                        // 3. DEEP-NAVY GOLD-BORDERED VICTORY REWARDS CARD
-                        VStack(spacing: 11) {
-                            Text("VICTORY REWARDS")
-                                .font(.system(size: 13, weight: .black, design: .rounded))
-                                .tracking(1.4)
-                                .foregroundStyle(Color(hex: 0xFEF08A))
-
-                            // Animated Tally Rows
-                            VStack(spacing: 7) {
-                                rewardRow(icon: "star.fill", iconColor: Color(hex: 0xFFE45E), label: "Stars Collected", value: "★ \(summary.gemsCollected)  (+\(summary.gemPoints))", accent: Color(hex: 0xFFE45E))
-                                if !summary.washedOut {
-                                    rewardRow(icon: "flag.checkered", iconColor: Color(hex: 0x5EEAD4), label: "Race Purse", value: "+\(summary.placementPoints)", accent: Color(hex: 0x5EEAD4))
-                                }
-                                rewardRow(icon: "flame.fill", iconColor: Color(hex: 0xFB923C), label: "Combo & KO Bonus", value: "\(summary.knocks) KO • +\(summary.bonusPoints)", accent: Color(hex: 0xFDE047))
-                            }
-                            .padding(11)
-                            .background(Color(hex: 0x081529).opacity(0.8), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-
-                            // Glowing Total Pill (animates counting up!)
-                            HStack {
-                                Text("TOTAL EARNED")
-                                    .font(.system(size: 14, weight: .black, design: .rounded))
-                                    .foregroundStyle(.white)
-                                Spacer()
-                                HStack(spacing: 5) {
-                                    Image(systemName: "star.fill")
-                                        .font(.system(size: 16, weight: .black))
-                                        .foregroundStyle(Color(hex: 0xFFE45E))
-                                    Text("+\((animatedTotal + (vm.chestOpened ? summary.chestBonusPoints : 0) + vm.levelUpBonusPoints).formatted())")
-                                        .font(.system(size: 22, weight: .black, design: .rounded))
-                                        .monospacedDigit()
-                                        .foregroundStyle(Color(hex: 0xFFE45E))
-                                }
-                            }
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 9)
-                            .background(Color(hex: 0x0A1D38), in: Capsule())
-                            .overlay(Capsule().stroke(Color(hex: 0xFACC15), lineWidth: 2))
-
-                            // 4. RIDER LEVEL & XP PROGRESS BAR
-                            VStack(spacing: 5) {
-                                HStack {
-                                    HStack(spacing: 5) {
-                                        Text("RIDER LV. \(vm.store.riderLevel)")
-                                            .font(.system(size: 12.5, weight: .black, design: .rounded))
-                                            .foregroundStyle(.white)
-                                        if vm.leveledUpThisRace {
-                                            Text("LEVEL UP! +\(vm.levelUpBonusPoints)")
-                                                .font(.system(size: 10, weight: .black, design: .rounded))
-                                                .foregroundStyle(Color(hex: 0x0B1526))
-                                                .padding(.horizontal, 7)
-                                                .padding(.vertical, 2)
-                                                .background(Color(hex: 0x7FE32A), in: Capsule())
-                                        }
-                                    }
-                                    Spacer()
-                                    Text("+\(summary.xpEarned) XP")
-                                        .font(.system(size: 12, weight: .black, design: .rounded))
-                                        .foregroundStyle(Color(hex: 0x22F5FF))
-                                }
-
-                                GeometryReader { geo in
-                                    ZStack(alignment: .leading) {
-                                        Capsule()
-                                            .fill(Color(hex: 0x081529))
-                                            .overlay(Capsule().stroke(Color(hex: 0x38BDF8).opacity(0.6), lineWidth: 1.5))
-                                        Capsule()
-                                            .fill(
-                                                LinearGradient(
-                                                    colors: [Color(hex: 0x06B6D4), Color(hex: 0x22F5FF), Color(hex: 0xFEF08A)],
-                                                    startPoint: .leading,
-                                                    endPoint: .trailing
-                                                )
-                                            )
-                                            .frame(width: max(12, geo.size.width * xpBarFill))
-                                        Text("\(vm.store.riderXPInLevel) / \(vm.store.riderXPNeeded) XP")
-                                            .font(.system(size: 10, weight: .black, design: .rounded))
-                                            .foregroundStyle(.white)
-                                            .shadow(color: .black.opacity(0.7), radius: 1, y: 1)
-                                            .frame(maxWidth: .infinity)
-                                    }
-                                }
-                                .frame(height: 20)
-                            }
-
-                            // 5. INTERACTIVE "TAP TO OPEN" GOLDEN BONUS CHEST!
-                            bonusChestButton(summary: summary)
-                        }
-                        .padding(16)
-                        .background(
-                            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                                .fill(
-                                    LinearGradient(
-                                        colors: [Color(hex: 0x163864), Color(hex: 0x0B1D38)],
-                                        startPoint: .top,
-                                        endPoint: .bottom
-                                    )
-                                )
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                                .stroke(
-                                    LinearGradient(
-                                        colors: [Color(hex: 0xFEF08A), Color(hex: 0xD97706)],
-                                        startPoint: .top,
-                                        endPoint: .bottom
-                                    ),
-                                    lineWidth: 3
-                                )
-                        )
-                        .shadow(color: .black.opacity(0.45), radius: 18, y: 8)
-
-                        // 6. JUICY ACTION BUTTONS + SMART "UPGRADE!" GARAGE BADGE
-                        VStack(spacing: 10) {
-                            Button {
-                                if !summary.washedOut && summary.rank <= 3 {
-                                    vm.startNextTrack()
-                                } else {
-                                    vm.startRace()
-                                }
-                            } label: {
-                                HStack(spacing: 8) {
-                                    Text(!summary.washedOut && summary.rank <= 3 ? "NEXT TRACK!" : "TRY AGAIN!")
-                                        .font(.system(size: 20, weight: .black, design: .rounded))
-                                        .italic()
-                                    Image(systemName: "chevron.right.circle.fill")
-                                        .font(.system(size: 19, weight: .black))
-                                        .foregroundStyle(Color(hex: 0xFEF08A))
-                                }
-                                .foregroundStyle(.white)
-                                .shadow(color: Color(hex: 0x14532D), radius: 1, y: 2)
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 52)
-                            }
-                            .buttonStyle(ArcadeBevelButtonStyle(topColor: Color(hex: 0x7FE32A), bottomColor: Color(hex: 0x1FA62C), lipColor: Color(hex: 0x11631A), borderColor: Color(hex: 0xFEF08A), cornerRadius: 16, lipHeight: 5))
-
-                            HStack(spacing: 10) {
-                                Button { vm.openGarage() } label: {
-                                    HStack(spacing: 6) {
-                                        Image(systemName: "wrench.and.screwdriver.fill")
-                                            .font(.system(size: 14, weight: .black))
-                                        Text("GARAGE")
-                                            .font(.system(size: 15, weight: .black, design: .rounded))
-                                    }
-                                    .foregroundStyle(.white)
-                                    .frame(maxWidth: .infinity)
-                                    .frame(height: 46)
-                                }
-                                .buttonStyle(ArcadeBevelButtonStyle(topColor: Color(hex: 0x38BDF8), bottomColor: Color(hex: 0x0284C7), lipColor: Color(hex: 0x075985), cornerRadius: 14, lipHeight: 4.5))
-                                .overlay(alignment: .topTrailing) {
-                                    if vm.store.hasAffordableUpgradeOrBike {
-                                        Text("UPGRADE!")
-                                            .font(.system(size: 9.5, weight: .black, design: .rounded))
-                                            .foregroundStyle(.white)
-                                            .padding(.horizontal, 7)
-                                            .padding(.vertical, 3)
-                                            .background(Color(hex: 0xEF4444), in: Capsule())
-                                            .overlay(Capsule().stroke(.white, lineWidth: 1.5))
-                                            .offset(x: 4, y: -9)
-                                    }
-                                }
-
-                                Button { vm.goHome() } label: {
-                                    HStack(spacing: 5) {
-                                        Image(systemName: "house.fill")
-                                            .font(.system(size: 13, weight: .black))
-                                        Text("HOME")
-                                            .font(.system(size: 14, weight: .black, design: .rounded))
-                                    }
-                                    .foregroundStyle(Color(hex: 0x1E293B))
-                                    .frame(width: 112, height: 46)
-                                }
-                                .buttonStyle(ArcadeBevelButtonStyle(topColor: Color(hex: 0xF8FAFC), bottomColor: Color(hex: 0xCBD5E1), lipColor: Color(hex: 0x64748B), cornerRadius: 14, lipHeight: 4.5))
-                            }
-                        }
-                        .padding(.bottom, 16)
+                        victoryRibbon(summary: summary)
+                        rewardsCard(summary: summary)
+                        finishActionButtons(summary: summary)
                     }
                     .frame(maxWidth: 368)
                     .padding(.horizontal, 16)
@@ -821,6 +599,233 @@ struct FinishOverlayView: View {
                 }
             }
         }
+    }
+
+    private func victoryRibbon(summary: RaceSummary) -> some View {
+        ZStack(alignment: .topTrailing) {
+            VStack(spacing: 2) {
+                OutlinedArcadeText(
+                    text: summary.washedOut ? "WASHED OUT!" : "\(GameViewModel.ordinal(summary.rank).uppercased()) PLACE!",
+                    fontSize: 34,
+                    fillTop: summary.washedOut ? Color(hex: 0xFCA5A5) : Color(hex: 0xFFFAD1),
+                    fillBottom: summary.washedOut ? Color(hex: 0xEF4444) : Color(hex: 0xFFA21A),
+                    strokeWidth: 2.2
+                )
+                Text(
+                    summary.washedOut
+                        ? "Reached \(Int(summary.distanceCovered)) m — keep upgrading!"
+                        : "Beat the tide by \(String(format: "%.1f", summary.tideLeadSeconds))s • \(GameViewModel.formatTime(summary.finishTime))"
+                )
+                .font(.system(size: 12.5, weight: .bold, design: .rounded))
+                .foregroundStyle(Color(hex: 0xBAE6FD))
+            }
+            .padding(.horizontal, 22)
+            .padding(.vertical, 8)
+            .background(
+                Capsule()
+                    .fill(
+                        LinearGradient(
+                            colors: summary.washedOut
+                                ? [Color(hex: 0x7F1D1D).opacity(0.9), Color(hex: 0x450A0A).opacity(0.95)]
+                                : [Color(hex: 0xB45309).opacity(0.9), Color(hex: 0x78350F).opacity(0.95)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+            )
+            .overlay(Capsule().stroke(Color(hex: 0xFDE047), lineWidth: 2.5))
+
+            if summary.isNewBest {
+                Text("NEW RECORD!")
+                    .font(.system(size: 10, weight: .black, design: .rounded))
+                    .foregroundStyle(Color(hex: 0x261502))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(Color(hex: 0xFFE45E), in: Capsule())
+                    .overlay(Capsule().stroke(Color(hex: 0x0E1F38), lineWidth: 1.5))
+                    .rotationEffect(.degrees(9))
+                    .offset(x: 8, y: -10)
+            }
+        }
+    }
+
+    private func rewardsCard(summary: RaceSummary) -> some View {
+        let displayedTotal = animatedTotal + (vm.chestOpened ? summary.chestBonusPoints : 0) + vm.levelUpBonusPoints
+        return VStack(spacing: 11) {
+            Text("VICTORY REWARDS")
+                .font(.system(size: 13, weight: .black, design: .rounded))
+                .tracking(1.4)
+                .foregroundStyle(Color(hex: 0xFEF08A))
+
+            VStack(spacing: 7) {
+                rewardRow(icon: "star.fill", iconColor: Color(hex: 0xFFE45E), label: "Stars Collected", value: "★ \(summary.gemsCollected)  (+\(summary.gemPoints))", accent: Color(hex: 0xFFE45E))
+                if !summary.washedOut {
+                    rewardRow(icon: "flag.checkered", iconColor: Color(hex: 0x5EEAD4), label: "Race Purse", value: "+\(summary.placementPoints)", accent: Color(hex: 0x5EEAD4))
+                }
+                rewardRow(icon: "flame.fill", iconColor: Color(hex: 0xFB923C), label: "Combo & KO Bonus", value: "\(summary.knocks) KO • +\(summary.bonusPoints)", accent: Color(hex: 0xFDE047))
+            }
+            .padding(11)
+            .background(Color(hex: 0x081529).opacity(0.8), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+
+            HStack {
+                Text("TOTAL EARNED")
+                    .font(.system(size: 14, weight: .black, design: .rounded))
+                    .foregroundStyle(.white)
+                Spacer()
+                HStack(spacing: 5) {
+                    Image(systemName: "star.fill")
+                        .font(.system(size: 16, weight: .black))
+                        .foregroundStyle(Color(hex: 0xFFE45E))
+                    Text("+\(displayedTotal.formatted())")
+                        .font(.system(size: 22, weight: .black, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(Color(hex: 0xFFE45E))
+                }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 9)
+            .background(Color(hex: 0x0A1D38), in: Capsule())
+            .overlay(Capsule().stroke(Color(hex: 0xFACC15), lineWidth: 2))
+
+            xpProgressSection(summary: summary)
+            bonusChestButton(summary: summary)
+        }
+        .padding(16)
+        .background(
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [Color(hex: 0x163864), Color(hex: 0x0B1D38)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .stroke(
+                    LinearGradient(
+                        colors: [Color(hex: 0xFEF08A), Color(hex: 0xD97706)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    ),
+                    lineWidth: 3
+                )
+        )
+        .shadow(color: .black.opacity(0.45), radius: 18, y: 8)
+    }
+
+    private func xpProgressSection(summary: RaceSummary) -> some View {
+        VStack(spacing: 5) {
+            HStack {
+                HStack(spacing: 5) {
+                    Text("RIDER LV. \(vm.store.riderLevel)")
+                        .font(.system(size: 12.5, weight: .black, design: .rounded))
+                        .foregroundStyle(.white)
+                    if vm.leveledUpThisRace {
+                        Text("LEVEL UP! +\(vm.levelUpBonusPoints)")
+                            .font(.system(size: 10, weight: .black, design: .rounded))
+                            .foregroundStyle(Color(hex: 0x0B1526))
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2)
+                            .background(Color(hex: 0x7FE32A), in: Capsule())
+                    }
+                }
+                Spacer()
+                Text("+\(summary.xpEarned) XP")
+                    .font(.system(size: 12, weight: .black, design: .rounded))
+                    .foregroundStyle(Color(hex: 0x22F5FF))
+            }
+
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule()
+                        .fill(Color(hex: 0x081529))
+                        .overlay(Capsule().stroke(Color(hex: 0x38BDF8).opacity(0.6), lineWidth: 1.5))
+                    Capsule()
+                        .fill(
+                            LinearGradient(
+                                colors: [Color(hex: 0x06B6D4), Color(hex: 0x22F5FF), Color(hex: 0xFEF08A)],
+                                startPoint: .leading,
+                                endPoint: .trailing
+                            )
+                        )
+                        .frame(width: max(12, geo.size.width * xpBarFill))
+                    Text("\(vm.store.riderXPInLevel) / \(vm.store.riderXPNeeded) XP")
+                        .font(.system(size: 10, weight: .black, design: .rounded))
+                        .foregroundStyle(.white)
+                        .shadow(color: .black.opacity(0.7), radius: 1, y: 1)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            .frame(height: 20)
+        }
+    }
+
+    private func finishActionButtons(summary: RaceSummary) -> some View {
+        VStack(spacing: 10) {
+            Button {
+                if !summary.washedOut && summary.rank <= 3 {
+                    vm.startNextTrack()
+                } else {
+                    vm.startRace()
+                }
+            } label: {
+                HStack(spacing: 8) {
+                    Text(!summary.washedOut && summary.rank <= 3 ? "NEXT TRACK!" : "TRY AGAIN!")
+                        .font(.system(size: 20, weight: .black, design: .rounded))
+                        .italic()
+                    Image(systemName: "chevron.right.circle.fill")
+                        .font(.system(size: 19, weight: .black))
+                        .foregroundStyle(Color(hex: 0xFEF08A))
+                }
+                .foregroundStyle(.white)
+                .shadow(color: Color(hex: 0x14532D), radius: 1, y: 2)
+                .frame(maxWidth: .infinity)
+                .frame(height: 52)
+            }
+            .buttonStyle(ArcadeBevelButtonStyle(topColor: Color(hex: 0x7FE32A), bottomColor: Color(hex: 0x1FA62C), lipColor: Color(hex: 0x11631A), borderColor: Color(hex: 0xFEF08A), cornerRadius: 16, lipHeight: 5))
+
+            HStack(spacing: 10) {
+                Button { vm.openGarage() } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "wrench.and.screwdriver.fill")
+                            .font(.system(size: 14, weight: .black))
+                        Text("GARAGE")
+                            .font(.system(size: 15, weight: .black, design: .rounded))
+                    }
+                    .foregroundStyle(.white)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 46)
+                }
+                .buttonStyle(ArcadeBevelButtonStyle(topColor: Color(hex: 0x38BDF8), bottomColor: Color(hex: 0x0284C7), lipColor: Color(hex: 0x075985), cornerRadius: 14, lipHeight: 4.5))
+                .overlay(alignment: .topTrailing) {
+                    if vm.store.hasAffordableUpgradeOrBike {
+                        Text("UPGRADE!")
+                            .font(.system(size: 9.5, weight: .black, design: .rounded))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background(Color(hex: 0xEF4444), in: Capsule())
+                            .overlay(Capsule().stroke(.white, lineWidth: 1.5))
+                            .offset(x: 4, y: -9)
+                    }
+                }
+
+                Button { vm.goHome() } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "house.fill")
+                            .font(.system(size: 13, weight: .black))
+                        Text("HOME")
+                            .font(.system(size: 14, weight: .black, design: .rounded))
+                    }
+                    .foregroundStyle(Color(hex: 0x1E293B))
+                    .frame(width: 112, height: 46)
+                }
+                .buttonStyle(ArcadeBevelButtonStyle(topColor: Color(hex: 0xF8FAFC), bottomColor: Color(hex: 0xCBD5E1), lipColor: Color(hex: 0x64748B), cornerRadius: 14, lipHeight: 4.5))
+            }
+        }
+        .padding(.bottom, 16)
     }
 
     private func victoryStar(index: Int, earned: Bool, size: CGFloat, tilt: Double) -> some View {
