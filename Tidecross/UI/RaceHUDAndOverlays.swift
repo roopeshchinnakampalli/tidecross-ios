@@ -517,39 +517,49 @@ private struct ConfettiRainView: View {
     let active: Bool
     @State private var startDate = Date()
 
+    private static let palette: [Color] = [
+        Color(hex: 0xFFE45E), Color(hex: 0x22F5FF), Color(hex: 0xFF5A3C),
+        Color(hex: 0x7FE32A), Color(hex: 0xC084FC), Color(hex: 0xFFFFFF)
+    ]
+
     var body: some View {
         if active {
             TimelineView(.animation) { timeline in
-                let elapsed = timeline.date.timeIntervalSince(startDate)
+                let elapsed: Double = timeline.date.timeIntervalSince(startDate)
                 Canvas { ctx, size in
-                    let colors: [Color] = [
-                        Color(hex: 0xFFE45E), Color(hex: 0x22F5FF), Color(hex: 0xFF5A3C),
-                        Color(hex: 0x7FE32A), Color(hex: 0xC084FC), Color(hex: 0xFFFFFF)
-                    ]
-                    let count = 46
-                    for i in 0..<count {
-                        let seed = Double(i) * 13.37 + 1.1
-                        let xBase = (sin(seed * 2.1) * 0.5 + 0.5) * size.width
-                        let drift = sin(elapsed * (1.8 + Double(i % 4) * 0.4) + seed) * 26
-                        let speed = 85.0 + Double(i % 5) * 32.0
-                        let yRaw = (elapsed * speed + Double(i) * 42.0).truncatingRemainder(dividingBy: Double(size.height + 80)) - 40
-                        let x = xBase + drift
-                        let angle = Angle.radians(elapsed * (2.5 + Double(i % 3)) + seed)
-
-                        ctx.saveGState()
-                        ctx.translateBy(x: x, y: yRaw)
-                        ctx.rotate(by: angle)
-                        let w: CGFloat = (i % 2 == 0) ? 11 : 8
-                        let h: CGFloat = (i % 3 == 0) ? 6 : 14
-                        let rect = CGRect(x: -w * 0.5, y: -h * 0.5, width: w, height: h)
-                        ctx.fill(Path(roundedRect: rect, cornerRadius: 2), with: .color(colors[i % colors.count].opacity(0.92)))
-                        ctx.restoreGState()
-                    }
+                    drawConfetti(in: &ctx, size: size, elapsed: elapsed)
                 }
             }
             .ignoresSafeArea()
             .allowsHitTesting(false)
             .onAppear { startDate = Date() }
+        }
+    }
+
+    private func drawConfetti(in ctx: inout GraphicsContext, size: CGSize, elapsed: Double) {
+        let width = Double(size.width)
+        let loopHeight = Double(size.height) + 80.0
+        for i in 0..<46 {
+            let seed = Double(i) * 13.37 + 1.1
+            let xBase = (sin(seed * 2.1) * 0.5 + 0.5) * width
+            let freq = 1.8 + Double(i % 4) * 0.4
+            let drift = sin(elapsed * freq + seed) * 26.0
+            let speed = 85.0 + Double(i % 5) * 32.0
+            let yRaw = (elapsed * speed + Double(i) * 42.0).truncatingRemainder(dividingBy: loopHeight) - 40.0
+            let x = xBase + drift
+            let spinRate = 2.5 + Double(i % 3)
+            let angle = Angle.radians(elapsed * spinRate + seed)
+
+            let w: CGFloat = (i % 2 == 0) ? 11 : 8
+            let h: CGFloat = (i % 3 == 0) ? 6 : 14
+            let rect = CGRect(x: -w * 0.5, y: -h * 0.5, width: w, height: h)
+            let color = Self.palette[i % Self.palette.count].opacity(0.92)
+
+            ctx.drawLayer { layer in
+                layer.translateBy(x: CGFloat(x), y: CGFloat(yRaw))
+                layer.rotate(by: angle)
+                layer.fill(Path(roundedRect: rect, cornerRadius: 2), with: .color(color))
+            }
         }
     }
 }
