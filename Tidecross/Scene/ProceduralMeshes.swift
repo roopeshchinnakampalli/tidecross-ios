@@ -19,12 +19,45 @@ struct RiderLivery {
     }
 }
 
-// MARK: - High-Res Procedural CoreGraphics Textures & True Alpha Opacity Masks
+// MARK: - Bundled Real 3D Model (.usdz) Cache & Polyhaven PBR Texture Loaders
+
+@MainActor
+enum ModelLibrary {
+    private static var cache: [String: Entity] = [:]
+
+    static func clone(named name: String) -> Entity? {
+        if let cached = cache[name] {
+            return cached.clone(recursive: true)
+        }
+        guard let url = Bundle.main.url(forResource: name, withExtension: "usdz"),
+              let loaded = try? Entity.load(contentsOf: url)
+        else { return nil }
+        cache[name] = loaded
+        return loaded.clone(recursive: true)
+    }
+
+    static func bikeAssetName(for bikeID: String) -> String {
+        switch bikeID {
+        case "skiff": return "bike_skiff"
+        case "crab":  return "bike_crab"
+        case "barge": return "bike_barge"
+        case "heron": return "bike_heron"
+        case "pike":  return "bike_pike"
+        case "gale":  return "bike_gale"
+        default:      return "bike_skiff"
+        }
+    }
+}
 
 @MainActor
 enum ProceduralTextures {
     private static var sandCache: [UInt32: TextureResource] = [:]
     private static var seaCache: [UInt32: TextureResource] = [:]
+
+    // Real Polyhaven CC0 1024px coastal sand diffuse + OpenGL tangent normal + roughness maps
+    static let bundleSandDiffuse: TextureResource? = loadBundleTexture(named: "SandDiffuse", semantic: .color)
+    static let bundleSandNormal: TextureResource? = loadBundleTexture(named: "SandNormal", semantic: .normal)
+    static let bundleSandRoughness: TextureResource? = loadBundleTexture(named: "SandRoughness", semantic: .raw)
 
     static let softCircleMask: TextureResource? = makeSoftRadialMask(innerStop: 0.15, outerStop: 1.0)
     static let ringGlowMask: TextureResource? = makeRingGlowMask()
@@ -35,6 +68,15 @@ enum ProceduralTextures {
     static let numberPlateTexture: TextureResource? = makeNumberPlateTexture()
     static let finishBannerTexture: TextureResource? = makeFinishBannerTexture()
     static let chevronSignTexture: TextureResource? = makeChevronSignTexture()
+
+    private static func loadBundleTexture(named name: String, ext: String = "jpg", semantic: TextureResource.Semantic) -> TextureResource? {
+        guard let url = Bundle.main.url(forResource: name, withExtension: ext),
+              let data = try? Data(contentsOf: url),
+              let img = UIImage(data: data),
+              let cg = img.cgImage
+        else { return nil }
+        return try? TextureResource(image: cg, options: .init(semantic: semantic))
+    }
 
     /// True grayscale opacity mask (white = visible, black = invisible) for feathered shadows & dust puffs.
     private static func makeSoftRadialMask(innerStop: CGFloat, outerStop: CGFloat) -> TextureResource? {
@@ -827,56 +869,41 @@ enum MeshLibrary {
         return (try? MeshResource.generate(from: [desc])) ?? MeshResource.generatePlane(width: width, depth: course.length)
     }
 
-    /// Real sculpted faceted low-poly coastal sea-stack rock cliff with tapered rocky peaks & tropical palm cap (ZERO Minecraft boxes!).
+    /// Real 19K-triangle sculpted coastal granite cliff (.usdz) with tropical palm crown & feathered surf foam.
     static func buildCoastalCliff(height: Float, width: Float, seed: Int, withPalm: Bool, isNight: Bool) -> Entity {
         let root = Entity()
 
-        let rockMesh = buildFacetedCliffRockMesh(height: height, radius: width * 0.56, seed: seed)
-        let rockMat = SimpleMaterial(
-            color: UIColor(hex: isNight ? 0x3E3B6E : 0xD69C64),
-            roughness: .float(0.86),
-            isMetallic: false
-        )
-        let rockEntity = ModelEntity(mesh: rockMesh, materials: [rockMat])
-        root.addChild(rockEntity)
+        if let cliff = ModelLibrary.clone(named: "prop_cliff") {
+            let scaleY = height / 15.0
+            let scaleXZ = (width / 12.0) * 1.15
+            cliff.scale = SIMD3<Float>(scaleXZ, scaleY, scaleXZ)
+            cliff.position = SIMD3<Float>(0, -0.45, 0)
+            root.addChild(cliff)
+        } else {
+            let rockMesh = buildFacetedCliffRockMesh(height: height, radius: width * 0.56, seed: seed)
+            let rockMat = SimpleMaterial(
+                color: UIColor(hex: isNight ? 0x3E3B6E : 0xC88A52),
+                roughness: .float(0.86),
+                isMetallic: false
+            )
+            root.addChild(ModelEntity(mesh: rockMesh, materials: [rockMat]))
+        }
 
-        // Secondary jutting rock pinnacle for dramatic coastal silhouette
-        let subMesh = buildFacetedCliffRockMesh(height: height * 0.62, radius: width * 0.34, seed: seed + 17)
-        let subMat = SimpleMaterial(
-            color: UIColor(hex: isNight ? 0x2B2852 : 0xB87E4B),
-            roughness: .float(0.90),
-            isMetallic: false
-        )
-        let subEntity = ModelEntity(mesh: subMesh, materials: [subMat])
-        subEntity.position = SIMD3<Float>(width * 0.38, -0.2, width * 0.14)
-        root.addChild(subEntity)
-
-        // Organic faceted tropical turf crown matching the cliff top
-        let grassMesh = buildFacetedCliffRockMesh(height: 1.5, radius: width * 0.42, seed: seed + 3)
-        let grassMat = SimpleMaterial(
-            color: UIColor(hex: isNight ? 0x1D7868 : 0x3CC452),
-            roughness: .float(0.72),
-            isMetallic: false
-        )
-        let turf = ModelEntity(mesh: grassMesh, materials: [grassMat])
-        turf.position = SIMD3<Float>(0, height * 0.86, 0)
-        root.addChild(turf)
-
-        // Soft feathered white surf ring around the cliff base (true transparent mask!)
+        // Soft feathered white surf ring around the cliff base
         let foamMat = softTransparentMaterial(color: .white, opacityScale: 0.65, mask: ProceduralTextures.ringGlowMask)
-        let surfRing = ModelEntity(mesh: MeshResource.generatePlane(width: width * 1.65, depth: width * 1.65), materials: [foamMat])
+        let surfRing = ModelEntity(mesh: MeshResource.generatePlane(width: width * 1.75, depth: width * 1.75), materials: [foamMat])
         surfRing.position = SIMD3<Float>(0, 0.14, 0)
         root.addChild(surfRing)
 
         if withPalm {
-            let palm = buildPalmTree(scale: 1.45)
-            palm.position = SIMD3<Float>(0, height * 0.96, 0)
+            let palm = buildPalmTree(scale: 1.15)
+            palm.position = SIMD3<Float>(width * 0.15, height * 0.80, 0)
             root.addChild(palm)
         }
         return root
     }
 
-    /// Generates an organic tapered multi-tier irregular rock prism with crisp flat-shaded facets.
+    /// Generates an organic tapered multi-tier irregular rock prism fallback.
     private static func buildFacetedCliffRockMesh(height: Float, radius: Float, seed: Int) -> MeshResource {
         let sides = 8
         let tiers: [(y: Float, rScale: Float)] = [
@@ -920,13 +947,11 @@ enum MeshLibrary {
                 let b1 = rings[ti][sn]
                 let t0 = rings[ti + 1][s]
                 let t1 = rings[ti + 1][sn]
-                // Outward-facing facets
                 addTri(b0, t0, b1)
                 addTri(b1, t0, t1)
             }
         }
 
-        // Faceted top cap
         let topCenter = SIMD3<Float>(0, height, 0)
         let topRing = rings[rings.count - 1]
         for s in 0..<sides {
@@ -943,48 +968,19 @@ enum MeshLibrary {
 
     static func buildPalmTree(scale: Float = 1.0) -> Entity {
         let root = Entity()
+        if let palm = ModelLibrary.clone(named: "prop_palm_tree") {
+            palm.scale = SIMD3<Float>(repeating: scale)
+            root.addChild(palm)
+            return root
+        }
         let trunkMat = SimpleMaterial(color: UIColor(hex: 0x9C6638), roughness: .float(0.84), isMetallic: false)
         let leafMat = SimpleMaterial(color: UIColor(hex: 0x22C55E), roughness: .float(0.50), isMetallic: false)
-        let brightLeafMat = SimpleMaterial(color: UIColor(hex: 0x4ADE80), roughness: .float(0.45), isMetallic: false)
-
-        var curPos = SIMD3<Float>(0, 0, 0)
-        for seg in 0..<4 {
-            let tilt = Float(seg) * 0.13
-            let h: Float = 1.55 * scale
-            let r: Float = (0.30 - Float(seg) * 0.05) * scale
-            let piece = ModelEntity(mesh: MeshResource.generateCylinder(height: h, radius: r), materials: [trunkMat])
-            piece.position = curPos + SIMD3<Float>(sin(tilt) * h * 0.5, h * 0.48, 0)
-            piece.orientation = simd_quatf(angle: -tilt, axis: SIMD3<Float>(0, 0, 1))
-            root.addChild(piece)
-            curPos += SIMD3<Float>(sin(tilt) * h * 0.86, h * 0.86, 0)
-        }
-
-        // Curved two-segment arching palm fronds
-        for idx in 0..<7 {
-            let yaw = Float(idx) * (Float.pi * 2.0 / 7.0)
-            let holder = Entity()
-            holder.position = curPos
-            holder.orientation = simd_quatf(angle: yaw, axis: SIMD3<Float>(0, 1, 0))
-            let mat = idx % 2 == 0 ? leafMat : brightLeafMat
-
-            let innerLeaf = ModelEntity(
-                mesh: MeshResource.generateBox(width: 0.68 * scale, height: 0.10 * scale, depth: 1.9 * scale, cornerRadius: 0.05 * scale),
-                materials: [mat]
-            )
-            innerLeaf.position = SIMD3<Float>(0, 0.25 * scale, -0.95 * scale)
-            innerLeaf.orientation = simd_quatf(angle: 0.24, axis: SIMD3<Float>(1, 0, 0))
-            holder.addChild(innerLeaf)
-
-            let tipLeaf = ModelEntity(
-                mesh: MeshResource.generateBox(width: 0.52 * scale, height: 0.08 * scale, depth: 1.8 * scale, cornerRadius: 0.04 * scale),
-                materials: [mat]
-            )
-            tipLeaf.position = SIMD3<Float>(0, -0.10 * scale, -2.55 * scale)
-            tipLeaf.orientation = simd_quatf(angle: -0.45, axis: SIMD3<Float>(1, 0, 0))
-            holder.addChild(tipLeaf)
-
-            root.addChild(holder)
-        }
+        let trunk = ModelEntity(mesh: MeshResource.generateCylinder(height: 6.0 * scale, radius: 0.28 * scale), materials: [trunkMat])
+        trunk.position = SIMD3<Float>(0, 3.0 * scale, 0)
+        root.addChild(trunk)
+        let crown = ModelEntity(mesh: MeshResource.generateSphere(radius: 1.8 * scale), materials: [leafMat])
+        crown.position = SIMD3<Float>(0, 6.2 * scale, 0)
+        root.addChild(crown)
         return root
     }
 
@@ -1059,53 +1055,17 @@ enum MeshLibrary {
 
     static func buildLighthouse(track: RaceTrack) -> Entity {
         let root = Entity()
-        let whiteMat = SimpleMaterial(color: UIColor(hex: 0xFFFDF8), roughness: .float(0.45), isMetallic: false)
-        let redMat = SimpleMaterial(color: UIColor(hex: 0xFF4B2B), roughness: .float(0.35), isMetallic: false)
-        let darkMat = SimpleMaterial(color: UIColor(hex: 0x1E293B), roughness: .float(0.35), isMetallic: true)
-        let glowMat = UnlitMaterial(color: UIColor(hex: 0xFFF5B8))
-        let rockMat = SimpleMaterial(color: UIColor(hex: 0xB88B5E), roughness: .float(0.88), isMetallic: false)
-        let grassMat = SimpleMaterial(color: UIColor(hex: 0x3CC452), roughness: .float(0.75), isMetallic: false)
-
-        // Sculpted rocky headland foundation
-        let base = ModelEntity(mesh: buildFacetedCliffRockMesh(height: 3.8, radius: 9.5, seed: 77), materials: [rockMat])
-        root.addChild(base)
-        let turf = ModelEntity(mesh: buildFacetedCliffRockMesh(height: 1.0, radius: 7.4, seed: 79), materials: [grassMat])
-        turf.position = SIMD3<Float>(0, 3.2, 0)
-        root.addChild(turf)
-
-        let segHeights: [(Float, Float, Bool)] = [
-            (4.4, 3.2, false), (4.0, 2.85, true), (4.0, 2.52, false),
-            (3.8, 2.20, true), (3.6, 1.92, false), (3.2, 1.68, true)
-        ]
-        var curY: Float = 3.5
-        for (h, r, isRed) in segHeights {
-            let seg = ModelEntity(mesh: MeshResource.generateCylinder(height: h, radius: r), materials: [isRed ? redMat : whiteMat])
-            seg.position = SIMD3<Float>(0, curY + h * 0.5, 0)
-            root.addChild(seg)
-            curY += h
+        if let lh = ModelLibrary.clone(named: "prop_lighthouse") {
+            lh.position = SIMD3<Float>(0, -0.2, 0)
+            root.addChild(lh)
+        } else {
+            let whiteMat = SimpleMaterial(color: UIColor(hex: 0xFFFDF8), roughness: .float(0.45), isMetallic: false)
+            let tower = ModelEntity(mesh: MeshResource.generateCylinder(height: 18, radius: 2.5), materials: [whiteMat])
+            tower.position = SIMD3<Float>(0, 9, 0)
+            root.addChild(tower)
         }
 
-        let gallery = ModelEntity(mesh: MeshResource.generateCylinder(height: 0.6, radius: 2.35), materials: [darkMat])
-        gallery.position = SIMD3<Float>(0, curY + 0.3, 0)
-        root.addChild(gallery)
-
-        let lantern = ModelEntity(mesh: MeshResource.generateCylinder(height: 2.6, radius: 1.45), materials: [glowMat])
-        lantern.position = SIMD3<Float>(0, curY + 1.85, 0)
-        root.addChild(lantern)
-
-        let roof = ModelEntity(mesh: MeshResource.generateCone(height: 2.3, radius: 2.0), materials: [redMat])
-        roof.position = SIMD3<Float>(0, curY + 4.1, 0)
-        root.addChild(roof)
-
-        // Keeper cottage
-        let cottage = ModelEntity(mesh: MeshResource.generateBox(width: 4.5, height: 3.0, depth: 3.8, cornerRadius: 0.12), materials: [whiteMat])
-        cottage.position = SIMD3<Float>(4.4, 4.7, 1.2)
-        root.addChild(cottage)
-        let cottageRoof = ModelEntity(mesh: MeshResource.generateCone(height: 1.9, radius: 3.4), materials: [redMat])
-        cottageRoof.position = SIMD3<Float>(4.4, 7.1, 1.2)
-        root.addChild(cottageRoof)
-
-        // Checkered Racing Finish Arch spanning the sandbar
+        // Checkered Racing Finish Arch spanning the sandbar entry
         let postMat = SimpleMaterial(color: UIColor(hex: track.accentHex), roughness: .float(0.3), isMetallic: false)
         for side: Float in [-1, 1] {
             let post = ModelEntity(mesh: MeshResource.generateCylinder(height: 7.4, radius: 0.32), materials: [postMat])
@@ -1164,14 +1124,19 @@ enum MeshLibrary {
             root.addChild(ring)
 
         case .rock:
-            // Real sculpted faceted boulder + soft ground shadow (ZERO beige boxes!)
-            let rockColor: UInt32 = theme == .reef ? 0x5B4B9E : (theme == .rust ? 0xA8553A : 0x8F7D68)
-            let rockMat = SimpleMaterial(color: UIColor(hex: rockColor), roughness: .float(0.84), isMetallic: false)
-            let mesh = (Int(item.d) % 2 == 0) ? boulderMesh : boulderAltMesh
-            let body = ModelEntity(mesh: mesh, materials: [rockMat])
-            body.scale = SIMD3<Float>(item.r * 0.95, item.r * 0.82, item.r * 0.92)
-            body.orientation = simd_quatf(angle: item.d * 0.37, axis: SIMD3<Float>(0, 1, 0))
-            root.addChild(body)
+            // Real sculpted 19K-tri CC0 boulder cluster (.usdz) with soft feathered shadow!
+            if let rock = ModelLibrary.clone(named: "prop_boulder") {
+                let s = item.r * 0.88
+                rock.scale = SIMD3<Float>(s, s, s)
+                rock.orientation = simd_quatf(angle: item.d * 0.41, axis: SIMD3<Float>(0, 1, 0))
+                root.addChild(rock)
+            } else {
+                let rockColor: UInt32 = theme == .reef ? 0x5B4B9E : (theme == .rust ? 0xA8553A : 0x8F7D68)
+                let rockMat = SimpleMaterial(color: UIColor(hex: rockColor), roughness: .float(0.84), isMetallic: false)
+                let body = ModelEntity(mesh: boulderMesh, materials: [rockMat])
+                body.scale = SIMD3<Float>(item.r * 0.95, item.r * 0.82, item.r * 0.92)
+                root.addChild(body)
+            }
 
             let shMat = softTransparentMaterial(color: UIColor(hex: 0x24190F), opacityScale: 0.35, mask: ProceduralTextures.softCircleMask)
             let sh = ModelEntity(mesh: MeshResource.generatePlane(width: item.r * 2.3, depth: item.r * 2.3), materials: [shMat])
@@ -1211,19 +1176,15 @@ enum MeshLibrary {
                 root.addChild(cap)
 
             case .rust, .ships:
-                // Weathered timber shipwreck ribs instead of generic blocks
-                let timberMat = SimpleMaterial(color: UIColor(hex: 0xA85432), roughness: .float(0.75), isMetallic: false)
-                let brassMat = SimpleMaterial(color: UIColor(hex: 0xF5C249), roughness: .float(0.32), isMetallic: true)
-                let keel = ModelEntity(mesh: boulderMesh, materials: [timberMat])
-                keel.scale = SIMD3<Float>(item.r * 0.9, 1.5, item.r * 1.1)
-                root.addChild(keel)
-                let mast = ModelEntity(mesh: MeshResource.generateCylinder(height: 3.6, radius: 0.16), materials: [timberMat])
-                mast.position = SIMD3<Float>(0, 1.9, 0)
+                if let rock = ModelLibrary.clone(named: "prop_boulder") {
+                    rock.scale = SIMD3<Float>(item.r * 1.0, item.r * 1.45, item.r * 1.0)
+                    root.addChild(rock)
+                }
+                let timberMat = SimpleMaterial(color: UIColor(hex: 0x8D4A28), roughness: .float(0.75), isMetallic: false)
+                let mast = ModelEntity(mesh: MeshResource.generateCylinder(height: 3.8, radius: 0.16), materials: [timberMat])
+                mast.position = SIMD3<Float>(0, 2.0, 0)
                 mast.orientation = simd_quatf(angle: 0.22, axis: SIMD3<Float>(0, 0, 1))
                 root.addChild(mast)
-                let beacon = ModelEntity(mesh: MeshResource.generateSphere(radius: 0.28), materials: [brassMat])
-                beacon.position = SIMD3<Float>(-0.36, 3.6, 0)
-                root.addChild(beacon)
             }
 
         case .gem, .goldGem:
@@ -1239,7 +1200,6 @@ enum MeshLibrary {
             let star = ModelEntity(mesh: isSuper ? goldGemMesh : gemMesh, materials: [starMat])
             root.addChild(star)
 
-            // Soft feathered luminous golden glow on the sandbar below the star
             let haloMat = softTransparentMaterial(
                 color: UIColor(hex: isSuper ? 0x38F2E6 : 0xFFE066),
                 opacityScale: isSuper ? 0.72 : 0.56,
@@ -1255,7 +1215,7 @@ enum MeshLibrary {
     /// Subway-Surfers-inspired tall wooden boardwalk poles spanning the sandbar with colorful sagging festival pennant flags overhead!
     static func buildPennantArch(halfSpan: Float) -> Entity {
         let root = Entity()
-        let poleMat = SimpleMaterial(color: UIColor(hex: 0x8D5524), roughness: .float(0.84), isMetallic: false)
+        let poleMat = SimpleMaterial(color: UIColor(hex: 0x7A471E), roughness: .float(0.84), isMetallic: false)
         let capMat = SimpleMaterial(color: UIColor(hex: 0xF5C249), roughness: .float(0.35), isMetallic: true)
         let ropeMat = SimpleMaterial(color: UIColor(hex: 0xFEF3C7), roughness: .float(0.9), isMetallic: false)
         let flagHexes: [UInt32] = [0xFF4B2B, 0xFFE135, 0x06D6A0, 0x38BDF8, 0xFF7B00, 0xF43F5E, 0xA855F7]
@@ -1271,7 +1231,6 @@ enum MeshLibrary {
             root.addChild(cap)
         }
 
-        // Cross cable & 9 vibrant sagging triangular festival pennants
         let count = 9
         for i in 0..<count {
             let t = Float(i + 1) / Float(count + 1)
@@ -1295,68 +1254,44 @@ enum MeshLibrary {
         return root
     }
 
-    /// Colorful Subway-Surfers-style coastal wooden surf shack on pier stilts with striped awning & surfboard!
+    /// Real 19K-triangle colorful striped Beach Hut (.usdz) perched on wooden pier stilts over the turquoise lagoon!
     static func buildSurfShack(seed: Int, facingSign: Float) -> Entity {
         let root = Entity()
-        let wallHexes: [UInt32] = [0x17B8C8, 0xFFD166, 0xFF6B6B, 0x72D687, 0xF59E0B]
-        let roofHexes: [UInt32] = [0xA45A2A, 0xE63946, 0x1D4ED8, 0xD97706]
+        let woodMat = SimpleMaterial(color: UIColor(hex: 0xA67240), roughness: .float(0.84), isMetallic: false)
+        let darkWoodMat = SimpleMaterial(color: UIColor(hex: 0x5E381E), roughness: .float(0.88), isMetallic: false)
 
-        let woodMat = SimpleMaterial(color: UIColor(hex: 0xB8824E), roughness: .float(0.84), isMetallic: false)
-        let darkWoodMat = SimpleMaterial(color: UIColor(hex: 0x6B4226), roughness: .float(0.88), isMetallic: false)
-        let wallMat = SimpleMaterial(color: UIColor(hex: wallHexes[abs(seed) % wallHexes.count]), roughness: .float(0.68), isMetallic: false)
-        let roofMat = SimpleMaterial(color: UIColor(hex: roofHexes[abs(seed + 1) % roofHexes.count]), roughness: .float(0.72), isMetallic: false)
-        let whiteMat = SimpleMaterial(color: UIColor(hex: 0xFFFDF8), roughness: .float(0.55), isMetallic: false)
-        let stripeRedMat = SimpleMaterial(color: UIColor(hex: 0xEF4444), roughness: .float(0.5), isMetallic: false)
-
-        // Elevated wooden pier platform & 4 stilts resting in the turquoise lagoon
-        let deck = ModelEntity(mesh: MeshResource.generateBox(width: 7.4, height: 0.36, depth: 7.2, cornerRadius: 0.06), materials: [woodMat])
+        // Elevated wooden pier deck & 4 stilts resting in the shallow lagoon
+        let deck = ModelEntity(mesh: MeshResource.generateBox(width: 6.8, height: 0.36, depth: 6.6, cornerRadius: 0.06), materials: [woodMat])
         deck.position = SIMD3<Float>(0, 1.35, 0)
         root.addChild(deck)
 
-        for sx: Float in [-3.1, 3.1] {
-            for sz: Float in [-3.0, 3.0] {
+        for sx: Float in [-2.8, 2.8] {
+            for sz: Float in [-2.7, 2.7] {
                 let stilt = ModelEntity(mesh: MeshResource.generateCylinder(height: 2.2, radius: 0.22), materials: [darkWoodMat])
                 stilt.position = SIMD3<Float>(sx, 0.35, sz)
                 root.addChild(stilt)
             }
         }
 
-        // Brightly painted shack cabin
-        let cabin = ModelEntity(mesh: MeshResource.generateBox(width: 4.8, height: 3.6, depth: 4.8, cornerRadius: 0.12), materials: [wallMat])
-        cabin.position = SIMD3<Float>(-facingSign * 0.5, 3.3, 0)
-        root.addChild(cabin)
-
-        // Sloped overhang roof
-        let roof = ModelEntity(mesh: MeshResource.generateBox(width: 6.0, height: 0.45, depth: 5.8, cornerRadius: 0.10), materials: [roofMat])
-        roof.position = SIMD3<Float>(-facingSign * 0.5, 5.3, 0)
-        roof.orientation = simd_quatf(angle: facingSign * 0.16, axis: SIMD3<Float>(0, 0, 1))
-        root.addChild(roof)
-
-        // Doorway facing the sandbar track + red-and-white striped beach awning
-        let door = ModelEntity(mesh: MeshResource.generateBox(width: 0.18, height: 2.3, depth: 1.5, cornerRadius: 0.04), materials: [darkWoodMat])
-        door.position = SIMD3<Float>(facingSign * 1.92, 2.65, 0)
-        root.addChild(door)
-
-        for i in 0..<5 {
-            let awMat = (i % 2 == 0) ? stripeRedMat : whiteMat
-            let slat = ModelEntity(mesh: MeshResource.generateBox(width: 1.8, height: 0.12, depth: 0.88, cornerRadius: 0.03), materials: [awMat])
-            slat.position = SIMD3<Float>(facingSign * 2.55, 4.15, Float(i - 2) * 0.90)
-            slat.orientation = simd_quatf(angle: -facingSign * 0.34, axis: SIMD3<Float>(0, 0, 1))
-            root.addChild(slat)
+        if let hut = ModelLibrary.clone(named: "prop_beach_hut") {
+            hut.position = SIMD3<Float>(0, 1.50, 0)
+            // Face the striped cabana doorway right toward the racing sandbar!
+            hut.orientation = simd_quatf(angle: facingSign > 0 ? .pi * 0.5 : -.pi * 0.5, axis: SIMD3<Float>(0, 1, 0))
+            root.addChild(hut)
         }
 
-        // Bright leaning surfboard on the front pier deck!
-        let boardMat = SimpleMaterial(color: UIColor(hex: wallHexes[abs(seed + 2) % wallHexes.count]), roughness: .float(0.22), isMetallic: false)
-        let board = ModelEntity(mesh: MeshResource.generateBox(width: 0.14, height: 2.4, depth: 0.62, cornerRadius: 0.24), materials: [boardMat])
-        board.position = SIMD3<Float>(facingSign * 2.2, 2.7, 2.2)
-        board.orientation = simd_quatf(angle: facingSign * 0.22, axis: SIMD3<Float>(0, 0, 1))
-        root.addChild(board)
+        // Pair a lush curved palm tree right beside every second surf shack!
+        if seed % 2 == 0 {
+            let palm = buildPalmTree(scale: 0.92)
+            palm.position = SIMD3<Float>(-facingSign * 2.6, 1.35, -3.2)
+            root.addChild(palm)
+        }
 
         return root
     }
 }
 
-// MARK: - High-Detail Sculpted Arcade Motorbike & Athletic Rider Rig
+// MARK: - High-Detail Real .usdz Motorbike & Athletic Leaning Rider Rig
 
 @MainActor
 final class BikeRig {
@@ -1368,25 +1303,36 @@ final class BikeRig {
     private let rightArmPivot = Entity()
     private let nitroContainer = Entity()
     private var wheelAngle: Float = 0
+    private var usesUSDZModel: Bool = false
 
     init(spec: BikeSpec, livery: RiderLivery, includeRider: Bool) {
-        // 1. Subtle, feathered ground contact shadow (using true alpha mask — NEVER a giant black pancake!)
+        // 1. Subtle feathered ground contact shadow (using true grayscale alpha mask)
         let shadowMat = MeshLibrary.softTransparentMaterial(
-            color: UIColor(hex: 0x1E140B),
-            opacityScale: 0.42,
+            color: UIColor(hex: 0x160E07),
+            opacityScale: 0.46,
             mask: ProceduralTextures.softCircleMask
         )
         let shadow = ModelEntity(mesh: MeshLibrary.shadowQuadMesh, materials: [shadowMat])
-        shadow.position = SIMD3<Float>(0, 0.05, 0.04)
+        shadow.position = SIMD3<Float>(0, 0.03, 0.04)
         root.addChild(shadow)
+
+        // Subtle custom paint-matched accent ring glow under chassis (so Garage paint choices pop immediately!)
+        let accentHaloMat = MeshLibrary.softTransparentMaterial(
+            color: UIColor(hex: livery.bodyHex),
+            opacityScale: includeRider ? 0.24 : 0.34,
+            mask: ProceduralTextures.ringGlowMask
+        )
+        let accentHalo = ModelEntity(mesh: MeshResource.generatePlane(width: 1.55, depth: 2.35), materials: [accentHaloMat])
+        accentHalo.position = SIMD3<Float>(0, 0.035, 0.0)
+        root.addChild(accentHalo)
 
         root.addChild(leanPivot)
 
-        // Glossy PBR Clearcoat materials so sunlight & rim light gleam on the bike!
+        // Shared glossy PBR materials for rider gear & fallback accents
         var bodyMat = PhysicallyBasedMaterial()
         bodyMat.baseColor = .init(tint: UIColor(hex: livery.bodyHex))
         bodyMat.roughness = .init(floatLiteral: 0.22)
-        bodyMat.metallic = .init(floatLiteral: 0.12)
+        bodyMat.metallic = .init(floatLiteral: 0.14)
         bodyMat.clearcoat = .init(floatLiteral: 1.0)
         bodyMat.clearcoatRoughness = .init(floatLiteral: 0.08)
 
@@ -1395,234 +1341,54 @@ final class BikeRig {
         trimMat.roughness = .init(floatLiteral: 0.24)
         trimMat.clearcoat = .init(floatLiteral: 0.85)
 
-        var darkMetal = PhysicallyBasedMaterial()
-        darkMetal.baseColor = .init(tint: UIColor(hex: 0x263244))
-        darkMetal.roughness = .init(floatLiteral: 0.34)
-        darkMetal.metallic = .init(floatLiteral: 0.72)
+        // 2. Load real 19,000-triangle CC0 .usdz motorcycle model (with procedural fallback if absent)
+        let assetName = ModelLibrary.bikeAssetName(for: spec.id)
+        if let realBike = ModelLibrary.clone(named: assetName) {
+            usesUSDZModel = true
+            leanPivot.addChild(realBike)
 
-        var chromeMat = PhysicallyBasedMaterial()
-        chromeMat.baseColor = .init(tint: UIColor(hex: 0xE2E8F0))
-        chromeMat.roughness = .init(floatLiteral: 0.14)
-        chromeMat.metallic = .init(floatLiteral: 0.92)
+            // Crisp glowing cyan-white Surge Nitro exhaust plumes right behind the .usdz tailpipe
+            let pipeSides: [Float] = (spec.id == "barge" || spec.id == "gale" || spec.id == "pike") ? [-1, 1] : [1]
+            for side in pipeSides {
+                let flameOuter = ModelEntity(
+                    mesh: MeshResource.generateCone(height: 1.05, radius: 0.13),
+                    materials: [UnlitMaterial(color: UIColor(hex: 0x22F5FF))]
+                )
+                flameOuter.position = SIMD3<Float>(side * 0.23, 0.56, 1.38)
+                flameOuter.orientation = simd_quatf(angle: .pi * 0.44, axis: SIMD3<Float>(1, 0, 0))
 
-        var goldMat = PhysicallyBasedMaterial()
-        goldMat.baseColor = .init(tint: UIColor(hex: 0xFACC15))
-        goldMat.roughness = .init(floatLiteral: 0.24)
-        goldMat.metallic = .init(floatLiteral: 0.80)
+                let flameCore = ModelEntity(
+                    mesh: MeshResource.generateCone(height: 0.62, radius: 0.07),
+                    materials: [UnlitMaterial(color: .white)]
+                )
+                flameCore.position = SIMD3<Float>(side * 0.23, 0.54, 1.18)
+                flameCore.orientation = simd_quatf(angle: .pi * 0.44, axis: SIMD3<Float>(1, 0, 0))
 
-        var tyreMat = PhysicallyBasedMaterial()
-        if let treadTex = ProceduralTextures.tireTreadTexture {
-            tyreMat.baseColor = .init(tint: .white, texture: .init(treadTex))
-        } else {
-            tyreMat.baseColor = .init(tint: UIColor(hex: 0x181C24))
-        }
-        tyreMat.roughness = .init(floatLiteral: 0.82)
-
-        let seatMat = SimpleMaterial(color: UIColor(hex: 0x1F1B18), roughness: .float(0.75), isMetallic: false)
-        let headlightMat = UnlitMaterial(color: UIColor(hex: 0xFFFBEB))
-        let tailMat = UnlitMaterial(color: UIColor(hex: 0xFF2820))
-        let wheelRotZ = simd_quatf(angle: .pi * 0.5, axis: SIMD3<Float>(0, 0, 1))
-
-        let wheelbase: Float = spec.frame == .long ? 1.66 : (spec.frame == .scrambler ? 1.48 : 1.54)
-        let wheelScale = spec.tyreRadius / 0.37
-
-        // 2. Sculpted Rounded Torus Tires + Painted Rim Rings + Spoked Hubs + Brake Discs
-        for (holder, zPos, isRear) in [(frontWheel, -wheelbase * 0.5, false), (rearWheel, wheelbase * 0.5, true)] {
-            holder.position = SIMD3<Float>(0, spec.tyreRadius, zPos)
-            let widthMul: Float = isRear ? 1.24 : 0.96
-
-            let tire = ModelEntity(mesh: MeshLibrary.tireMesh, materials: [tyreMat])
-            tire.scale = SIMD3<Float>(wheelScale * widthMul, wheelScale, wheelScale)
-            holder.addChild(tire)
-
-            let rim = ModelEntity(mesh: MeshLibrary.rimRingMesh, materials: [trimMat])
-            rim.scale = SIMD3<Float>(wheelScale * widthMul, wheelScale, wheelScale)
-            holder.addChild(rim)
-
-            let hub = ModelEntity(mesh: MeshLibrary.hubMesh, materials: [chromeMat])
-            hub.orientation = wheelRotZ
-            hub.scale = SIMD3<Float>(wheelScale, widthMul, wheelScale)
-            holder.addChild(hub)
-
-            let rotor = ModelEntity(mesh: MeshLibrary.discRotorMesh, materials: [chromeMat])
-            rotor.orientation = wheelRotZ
-            rotor.position = SIMD3<Float>(0.10, 0, 0)
-            rotor.scale = SIMD3<Float>(wheelScale, 1.0, wheelScale)
-            holder.addChild(rotor)
-
-            // 5 radial metallic wheel spokes so spinning wheels look crisp & real!
-            for s in 0..<5 {
-                let spoke = ModelEntity(mesh: MeshResource.generateBox(width: 0.04, height: 0.34, depth: 0.032), materials: [darkMetal])
-                spoke.orientation = simd_quatf(angle: Float(s) * (.pi / 5.0), axis: SIMD3<Float>(1, 0, 0))
-                spoke.scale = SIMD3<Float>(1, wheelScale, 1)
-                holder.addChild(spoke)
+                nitroContainer.addChild(flameOuter)
+                nitroContainer.addChild(flameCore)
             }
-            leanPivot.addChild(holder)
-        }
-
-        // 3. Exposed Mechanical Chassis: Engine Block, Twin Cylinders, Skid Plate, Swingarm & Gold Suspension
-        let engine = ModelEntity(mesh: MeshResource.generateBox(width: 0.36, height: 0.38, depth: 0.56, cornerRadius: 0.08), materials: [darkMetal])
-        engine.position = SIMD3<Float>(0, 0.50, 0.04)
-        leanPivot.addChild(engine)
-
-        for side: Float in [-1, 1] {
-            let clutch = ModelEntity(mesh: MeshResource.generateCylinder(height: 0.08, radius: 0.14), materials: [chromeMat])
-            clutch.position = SIMD3<Float>(side * 0.21, 0.44, 0.06)
-            clutch.orientation = wheelRotZ
-            leanPivot.addChild(clutch)
-
-            let arm = ModelEntity(mesh: MeshResource.generateBox(width: 0.07, height: 0.11, depth: 0.72, cornerRadius: 0.03), materials: [chromeMat])
-            arm.position = SIMD3<Float>(side * 0.19, 0.38, wheelbase * 0.26)
-            leanPivot.addChild(arm)
-        }
-
-        let skidPlate = ModelEntity(mesh: MeshResource.generateBox(width: 0.32, height: 0.06, depth: 0.52, cornerRadius: 0.03), materials: [goldMat])
-        skidPlate.position = SIMD3<Float>(0, 0.28, -0.02)
-        skidPlate.orientation = simd_quatf(angle: -0.20, axis: SIMD3<Float>(1, 0, 0))
-        leanPivot.addChild(skidPlate)
-
-        let shock = ModelEntity(mesh: MeshResource.generateCylinder(height: 0.42, radius: 0.055), materials: [goldMat])
-        shock.position = SIMD3<Float>(0, 0.64, 0.30)
-        shock.orientation = simd_quatf(angle: -0.38, axis: SIMD3<Float>(1, 0, 0))
-        leanPivot.addChild(shock)
-
-        // 4. Sculpted Lofted Sport/Scrambler Bodywork (Fuel Tank, Upswept Tail Fairing, Aero Nose & Side Cowls)
-        let tank = ModelEntity(mesh: MeshLibrary.sportTankMesh, materials: [bodyMat])
-        leanPivot.addChild(tank)
-
-        let tail = ModelEntity(mesh: MeshLibrary.sportTailMesh, materials: [bodyMat])
-        leanPivot.addChild(tail)
-
-        let nose = ModelEntity(mesh: MeshLibrary.noseFairingMesh, materials: [bodyMat])
-        leanPivot.addChild(nose)
-
-        // Bold side graphic winglets
-        for side: Float in [-1, 1] {
-            let wing = ModelEntity(mesh: MeshResource.generateBox(width: 0.06, height: 0.22, depth: 0.58, cornerRadius: 0.03), materials: [trimMat])
-            wing.position = SIMD3<Float>(side * 0.25, 0.78, -0.24)
-            wing.orientation = simd_quatf(angle: -0.24, axis: SIMD3<Float>(1, 0, 0))
-            leanPivot.addChild(wing)
-        }
-
-        // Contoured dark racing saddle
-        let seat = ModelEntity(mesh: MeshResource.generateBox(width: 0.30, height: 0.10, depth: 0.54, cornerRadius: 0.05), materials: [seatMat])
-        seat.position = SIMD3<Float>(0, 0.88, 0.28)
-        seat.orientation = simd_quatf(angle: 0.10, axis: SIMD3<Float>(1, 0, 0))
-        leanPivot.addChild(seat)
-
-        // High front fender, inverted gold/chrome twin front forks & wide motocross/sport handlebars with grips
-        let frontFender = ModelEntity(mesh: MeshResource.generateBox(width: 0.24, height: 0.06, depth: 0.52, cornerRadius: 0.03), materials: [bodyMat])
-        frontFender.position = SIMD3<Float>(0, 0.78, -wheelbase * 0.52)
-        frontFender.orientation = simd_quatf(angle: -0.20, axis: SIMD3<Float>(1, 0, 0))
-        leanPivot.addChild(frontFender)
-
-        for side: Float in [-1, 1] {
-            let upperFork = ModelEntity(mesh: MeshResource.generateCylinder(height: 0.44, radius: 0.048), materials: [goldMat])
-            upperFork.position = SIMD3<Float>(side * 0.15, 0.82, -wheelbase * 0.38)
-            upperFork.orientation = simd_quatf(angle: 0.36, axis: SIMD3<Float>(1, 0, 0))
-            leanPivot.addChild(upperFork)
-
-            let lowerFork = ModelEntity(mesh: MeshResource.generateCylinder(height: 0.44, radius: 0.036), materials: [chromeMat])
-            lowerFork.position = SIMD3<Float>(side * 0.15, 0.54, -wheelbase * 0.48)
-            lowerFork.orientation = simd_quatf(angle: 0.36, axis: SIMD3<Float>(1, 0, 0))
-            leanPivot.addChild(lowerFork)
-        }
-
-        let bars = ModelEntity(mesh: MeshResource.generateCylinder(height: 0.86, radius: 0.028), materials: [darkMetal])
-        bars.position = SIMD3<Float>(0, 1.08, -0.44)
-        bars.orientation = wheelRotZ
-        leanPivot.addChild(bars)
-
-        for side: Float in [-1, 1] {
-            let grip = ModelEntity(mesh: MeshResource.generateCylinder(height: 0.16, radius: 0.038), materials: [seatMat])
-            grip.position = SIMD3<Float>(side * 0.38, 1.08, -0.44)
-            grip.orientation = wheelRotZ
-            leanPivot.addChild(grip)
-        }
-
-        // Front racing number plate ("07"), glowing LED headlight & tinted sport windscreen
-        var plateMat = PhysicallyBasedMaterial()
-        if let tex = ProceduralTextures.numberPlateTexture {
-            plateMat.baseColor = .init(tint: .white, texture: .init(tex))
+            nitroContainer.isEnabled = false
+            leanPivot.addChild(nitroContainer)
         } else {
-            plateMat.baseColor = .init(tint: .white)
-        }
-        plateMat.roughness = .init(floatLiteral: 0.25)
-        let plate = ModelEntity(mesh: MeshResource.generateBox(width: 0.32, height: 0.30, depth: 0.05, cornerRadius: 0.04), materials: [plateMat])
-        plate.position = SIMD3<Float>(0, 1.00, -0.76)
-        plate.orientation = simd_quatf(angle: -0.32, axis: SIMD3<Float>(1, 0, 0))
-        leanPivot.addChild(plate)
-
-        let headlight = ModelEntity(mesh: MeshResource.generateCylinder(height: 0.07, radius: 0.095), materials: [headlightMat])
-        headlight.position = SIMD3<Float>(0, 0.82, -0.84)
-        headlight.orientation = simd_quatf(angle: .pi * 0.5, axis: SIMD3<Float>(1, 0, 0))
-        leanPivot.addChild(headlight)
-
-        var glassMat = PhysicallyBasedMaterial()
-        glassMat.baseColor = .init(tint: UIColor(hex: 0x0EA5E9))
-        glassMat.roughness = .init(floatLiteral: 0.06)
-        glassMat.blending = .transparent(opacity: .init(floatLiteral: 0.45))
-        let screen = ModelEntity(mesh: MeshResource.generateBox(width: 0.36, height: 0.32, depth: 0.03, cornerRadius: 0.02), materials: [glassMat])
-        screen.position = SIMD3<Float>(0, 1.16, -0.60)
-        screen.orientation = simd_quatf(angle: -0.58, axis: SIMD3<Float>(1, 0, 0))
-        leanPivot.addChild(screen)
-
-        // 5. Sleek V-Shaped Glowing Red LED Taillights + Rear Mudguard Bracket
-        for side: Float in [-1, 1] {
-            let tailBar = ModelEntity(mesh: MeshResource.generateBox(width: 0.16, height: 0.055, depth: 0.06, cornerRadius: 0.02), materials: [tailMat])
-            tailBar.position = SIMD3<Float>(side * 0.085, 0.99, 0.94)
-            tailBar.orientation = simd_quatf(angle: side * 0.28, axis: SIMD3<Float>(0, 0, 1))
-            leanPivot.addChild(tailBar)
-        }
-        let mudFlap = ModelEntity(mesh: MeshResource.generateBox(width: 0.18, height: 0.16, depth: 0.03, cornerRadius: 0.02), materials: [darkMetal])
-        mudFlap.position = SIMD3<Float>(0, 0.84, 0.96)
-        mudFlap.orientation = simd_quatf(angle: -0.35, axis: SIMD3<Float>(1, 0, 0))
-        leanPivot.addChild(mudFlap)
-
-        // 6. Dual Upswept Chrome Akrapovic-Style Exhaust Cans + Glowing Cyan Nitro Flames!
-        let pipeSides: [Float] = spec.extras.contains(.pipes) ? [-1, 1] : [1]
-        for side in pipeSides {
-            let muffler = ModelEntity(mesh: MeshResource.generateCylinder(height: 0.68, radius: 0.072), materials: [chromeMat])
-            muffler.position = SIMD3<Float>(side * 0.26, 0.62, 0.56)
-            muffler.orientation = simd_quatf(angle: .pi * 0.39, axis: SIMD3<Float>(1, 0, 0))
-            leanPivot.addChild(muffler)
-
-            let bore = ModelEntity(mesh: MeshResource.generateCylinder(height: 0.05, radius: 0.052), materials: [seatMat])
-            bore.position = SIMD3<Float>(side * 0.26, 0.72, 0.88)
-            bore.orientation = simd_quatf(angle: .pi * 0.39, axis: SIMD3<Float>(1, 0, 0))
-            leanPivot.addChild(bore)
-
-            let flameOuter = ModelEntity(mesh: MeshResource.generateCone(height: 0.95, radius: 0.12), materials: [UnlitMaterial(color: UIColor(hex: 0x22F5FF))])
-            flameOuter.position = SIMD3<Float>(side * 0.26, 0.84, 1.32)
-            flameOuter.orientation = simd_quatf(angle: .pi * 0.39, axis: SIMD3<Float>(1, 0, 0))
-            let flameCore = ModelEntity(mesh: MeshResource.generateCone(height: 0.55, radius: 0.065), materials: [UnlitMaterial(color: .white)])
-            flameCore.position = SIMD3<Float>(side * 0.26, 0.79, 1.15)
-            flameCore.orientation = simd_quatf(angle: .pi * 0.39, axis: SIMD3<Float>(1, 0, 0))
-            nitroContainer.addChild(flameOuter)
-            nitroContainer.addChild(flameCore)
-        }
-        nitroContainer.isEnabled = false
-        leanPivot.addChild(nitroContainer)
-
-        // Bike-specific extras
-        if spec.extras.contains(.guardBar) {
-            let bar = ModelEntity(mesh: MeshResource.generateBox(width: 0.64, height: 0.08, depth: 0.16, cornerRadius: 0.04), materials: [chromeMat])
-            bar.position = SIMD3<Float>(0, 0.54, -0.34)
-            leanPivot.addChild(bar)
-        }
-        if spec.extras.contains(.boxes) {
-            for side: Float in [-1, 1] {
-                let box = ModelEntity(mesh: MeshResource.generateBox(width: 0.18, height: 0.28, depth: 0.42, cornerRadius: 0.05), materials: [trimMat])
-                box.position = SIMD3<Float>(side * 0.32, 0.76, 0.46)
-                leanPivot.addChild(box)
-            }
+            buildProceduralFallbackBike(spec: spec, bodyMat: bodyMat, trimMat: trimMat)
         }
 
-        // 7. Athletic Forward-Tucked Sculpted Rider (Lofted Torso, 2-Segment Bent Arms, Knees/Boots, Aero Helmet!)
+        // 3. Athletic Forward-Tucked Sculpted Rider (shown during races, hidden in Home/Garage showcase)
         if includeRider {
+            let riderContainer = Entity()
+            // Dial vertical saddle offset to fit each real .usdz bike silhouette snugly
+            let saddleOffsetY: Float
+            switch spec.id {
+            case "gale":  saddleOffsetY = -0.10
+            case "heron": saddleOffsetY = -0.06
+            case "barge": saddleOffsetY = 0.04
+            default:      saddleOffsetY = -0.02
+            }
+            riderContainer.position = SIMD3<Float>(0, saddleOffsetY, 0.05)
+
             var suitMat = PhysicallyBasedMaterial()
             suitMat.baseColor = .init(tint: UIColor(hex: livery.suitHex))
-            suitMat.roughness = .init(floatLiteral: 0.52)
+            suitMat.roughness = .init(floatLiteral: 0.48)
 
             let pantsMat = SimpleMaterial(color: UIColor(hex: 0x1E293B), roughness: .float(0.68), isMetallic: false)
             let bootMat = SimpleMaterial(color: UIColor(hex: 0x0F172A), roughness: .float(0.35), isMetallic: false)
@@ -1636,39 +1402,36 @@ final class BikeRig {
             var visorMat = PhysicallyBasedMaterial()
             visorMat.baseColor = .init(tint: UIColor(hex: 0x0B1120))
             visorMat.roughness = .init(floatLiteral: 0.06)
-            visorMat.metallic = .init(floatLiteral: 0.85)
+            visorMat.metallic = .init(floatLiteral: 0.88)
 
-            // Lofted athletic forward-leaning jacket torso + shoulder pads + back racing hump
             let torso = ModelEntity(mesh: MeshLibrary.riderTorsoMesh, materials: [suitMat])
-            leanPivot.addChild(torso)
+            riderContainer.addChild(torso)
 
             let aeroHump = ModelEntity(mesh: MeshResource.generateBox(width: 0.20, height: 0.28, depth: 0.16, cornerRadius: 0.07), materials: [bodyMat])
             aeroHump.position = SIMD3<Float>(0, 1.32, 0.22)
             aeroHump.orientation = simd_quatf(angle: -0.62, axis: SIMD3<Float>(1, 0, 0))
-            leanPivot.addChild(aeroHump)
+            riderContainer.addChild(aeroHump)
 
             for side: Float in [-1, 1] {
                 let shoulder = ModelEntity(mesh: MeshResource.generateSphere(radius: 0.115), materials: [bodyMat])
                 shoulder.position = SIMD3<Float>(side * 0.24, 1.34, 0.07)
-                leanPivot.addChild(shoulder)
+                riderContainer.addChild(shoulder)
 
-                // Athletic legs gripping tank + knee pads + racing boots on footpegs
                 let thigh = ModelEntity(mesh: MeshResource.generateCylinder(height: 0.44, radius: 0.095), materials: [pantsMat])
-                thigh.position = SIMD3<Float>(side * 0.22, 0.88, 0.14)
+                thigh.position = SIMD3<Float>(side * 0.24, 0.88, 0.14)
                 thigh.orientation = simd_quatf(angle: 0.92, axis: SIMD3<Float>(1, 0, 0))
-                leanPivot.addChild(thigh)
+                riderContainer.addChild(thigh)
 
                 let knee = ModelEntity(mesh: MeshResource.generateSphere(radius: 0.088), materials: [trimMat])
-                knee.position = SIMD3<Float>(side * 0.27, 0.78, -0.02)
-                leanPivot.addChild(knee)
+                knee.position = SIMD3<Float>(side * 0.29, 0.78, -0.02)
+                riderContainer.addChild(knee)
 
                 let calf = ModelEntity(mesh: MeshResource.generateCylinder(height: 0.36, radius: 0.078), materials: [bootMat])
-                calf.position = SIMD3<Float>(side * 0.25, 0.62, 0.06)
+                calf.position = SIMD3<Float>(side * 0.26, 0.62, 0.06)
                 calf.orientation = simd_quatf(angle: -0.35, axis: SIMD3<Float>(1, 0, 0))
-                leanPivot.addChild(calf)
+                riderContainer.addChild(calf)
             }
 
-            // Sculpted Aerodynamic Teardrop Racing Helmet + Stripe + Curved Reflective Visor
             let helmetHolder = Entity()
             helmetHolder.position = SIMD3<Float>(0, 1.56, -0.10)
             helmetHolder.orientation = simd_quatf(angle: -0.18, axis: SIMD3<Float>(1, 0, 0))
@@ -1683,9 +1446,8 @@ final class BikeRig {
             let visor = ModelEntity(mesh: MeshResource.generateBox(width: 0.34, height: 0.12, depth: 0.14, cornerRadius: 0.05), materials: [visorMat])
             visor.position = SIMD3<Float>(0, 0.03, -0.14)
             helmetHolder.addChild(visor)
-            leanPivot.addChild(helmetHolder)
+            riderContainer.addChild(helmetHolder)
 
-            // 2-Segment Articulated Arms (Upper Arm -> Bent Elbow -> Forearm -> Glove on Grip!)
             for (pivot, side) in [(leftArmPivot, Float(-1)), (rightArmPivot, Float(1))] {
                 pivot.position = SIMD3<Float>(side * 0.25, 1.34, 0.07)
 
@@ -1708,16 +1470,59 @@ final class BikeRig {
                 glove.position = SIMD3<Float>(side * 0.13, -0.26, -0.51)
                 pivot.addChild(glove)
 
-                leanPivot.addChild(pivot)
+                riderContainer.addChild(pivot)
             }
+
+            leanPivot.addChild(riderContainer)
         }
     }
 
+    private func buildProceduralFallbackBike(spec: BikeSpec, bodyMat: PhysicallyBasedMaterial, trimMat: PhysicallyBasedMaterial) {
+        var darkMetal = PhysicallyBasedMaterial()
+        darkMetal.baseColor = .init(tint: UIColor(hex: 0x263244))
+        darkMetal.roughness = .init(floatLiteral: 0.34)
+        darkMetal.metallic = .init(floatLiteral: 0.72)
+
+        var tyreMat = PhysicallyBasedMaterial()
+        if let treadTex = ProceduralTextures.tireTreadTexture {
+            tyreMat.baseColor = .init(tint: .white, texture: .init(treadTex))
+        } else {
+            tyreMat.baseColor = .init(tint: UIColor(hex: 0x181C24))
+        }
+        tyreMat.roughness = .init(floatLiteral: 0.82)
+
+        let wheelbase: Float = spec.frame == .long ? 1.66 : (spec.frame == .scrambler ? 1.48 : 1.54)
+        let wheelScale = spec.tyreRadius / 0.37
+
+        for (holder, zPos, isRear) in [(frontWheel, -wheelbase * 0.5, false), (rearWheel, wheelbase * 0.5, true)] {
+            holder.position = SIMD3<Float>(0, spec.tyreRadius, zPos)
+            let widthMul: Float = isRear ? 1.24 : 0.96
+            let tire = ModelEntity(mesh: MeshLibrary.tireMesh, materials: [tyreMat])
+            tire.scale = SIMD3<Float>(wheelScale * widthMul, wheelScale, wheelScale)
+            holder.addChild(tire)
+            let rim = ModelEntity(mesh: MeshLibrary.rimRingMesh, materials: [trimMat])
+            rim.scale = SIMD3<Float>(wheelScale * widthMul, wheelScale, wheelScale)
+            holder.addChild(rim)
+            leanPivot.addChild(holder)
+        }
+
+        let engine = ModelEntity(mesh: MeshResource.generateBox(width: 0.36, height: 0.38, depth: 0.56, cornerRadius: 0.08), materials: [darkMetal])
+        engine.position = SIMD3<Float>(0, 0.50, 0.04)
+        leanPivot.addChild(engine)
+        leanPivot.addChild(ModelEntity(mesh: MeshLibrary.sportTankMesh, materials: [bodyMat]))
+        leanPivot.addChild(ModelEntity(mesh: MeshLibrary.sportTailMesh, materials: [bodyMat]))
+        leanPivot.addChild(ModelEntity(mesh: MeshLibrary.noseFairingMesh, materials: [bodyMat]))
+        nitroContainer.isEnabled = false
+        leanPivot.addChild(nitroContainer)
+    }
+
     func updateVisuals(speed: Float, lean: Float, pitch: Float, reach: Float, crashed: Bool, surging: Bool = false, dt: Float) {
-        wheelAngle -= speed * dt * 2.7
-        let spin = simd_quatf(angle: wheelAngle, axis: SIMD3<Float>(1, 0, 0))
-        frontWheel.orientation = spin
-        rearWheel.orientation = spin
+        if !usesUSDZModel {
+            wheelAngle -= speed * dt * 2.7
+            let spin = simd_quatf(angle: wheelAngle, axis: SIMD3<Float>(1, 0, 0))
+            frontWheel.orientation = spin
+            rearWheel.orientation = spin
+        }
 
         nitroContainer.isEnabled = surging && !crashed
         if surging && !crashed {

@@ -37,6 +37,8 @@ struct HUDState {
     var countdownText: String? = nil
     var washedOut: Bool = false
     var rivalWarning: String? = nil
+    var flashColor: Color = .clear
+    var flashOpacity: Double = 0
 }
 
 @MainActor
@@ -247,6 +249,9 @@ final class GameViewModel {
             }
 
             if screen == .race {
+                if hud.flashOpacity > 0 {
+                    hud.flashOpacity = max(0, hud.flashOpacity - Double(dt) * 2.2)
+                }
                 processEvents(race.drainEvents())
                 updateHUD(race: race)
                 if race.over {
@@ -268,6 +273,11 @@ final class GameViewModel {
         }
     }
 
+    private func triggerScreenFlash(_ color: Color, opacity: Double) {
+        hud.flashColor = color
+        hud.flashOpacity = opacity
+    }
+
     private func processEvents(_ events: [RaceEvent]) {
         for event in events {
             switch event {
@@ -285,8 +295,10 @@ final class GameViewModel {
                 audio.haptic(.light)
                 scene.triggerStarBurst(isSuper: isGold)
                 if isGold {
+                    triggerScreenFlash(Color(hex: 0xFFE45E), opacity: 0.36)
                     pushCallout("SUPER STAR +\(pts)!", tint: Color(hex: 0xFFE45E))
                 } else if combo >= 3 {
+                    triggerScreenFlash(Color(hex: 0xFACC15), opacity: 0.16)
                     pushCallout("STAR x\(combo)  +\(pts)", tint: Color(hex: 0xFFD93D))
                 }
 
@@ -299,6 +311,7 @@ final class GameViewModel {
                 } else if on.isPlayer {
                     audio.haptic(.heavy)
                     scene.triggerShake(0.55)
+                    triggerScreenFlash(Color(hex: 0xFF5A3C), opacity: 0.28)
                     pushCallout("\(by.name.uppercased()) SHOVED YOU", tint: Color(hex: 0xFF6B6B))
                 }
 
@@ -310,6 +323,7 @@ final class GameViewModel {
                 audio.haptic(.heavy)
                 hitFreeze = max(hitFreeze, 0.09)
                 scene.triggerShake(0.65)
+                triggerScreenFlash(Color(hex: 0xFF7B00), opacity: 0.38)
                 pushCallout("\(on.name.uppercased()) DOWN! +30", tint: Color(hex: 0x4ADE80))
 
             case .crash:
@@ -317,6 +331,7 @@ final class GameViewModel {
                 audio.haptic(.heavy)
                 hitFreeze = max(hitFreeze, 0.07)
                 scene.triggerShake(0.85)
+                triggerScreenFlash(Color(hex: 0xEF4444), opacity: 0.42)
                 pushCallout("WIPEOUT!", tint: Color(hex: 0xFF5A3C))
 
             case .splash(let on):
@@ -333,6 +348,7 @@ final class GameViewModel {
             case .surge:
                 audio.play(.surge)
                 audio.haptic(.medium)
+                triggerScreenFlash(Color(hex: 0x22F5FF), opacity: 0.34)
                 pushCallout("SURGE!", tint: Color(hex: 0x2DD4BF))
 
             case .jump:

@@ -22,6 +22,21 @@
 		AA0100132D00000100000001 /* RaceHUDAndOverlays.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100132D00000100000001 /* RaceHUDAndOverlays.swift */; };
 		AA0100142D00000100000001 /* RootContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100142D00000100000001 /* RootContentView.swift */; };
 		AA0100152D00000100000001 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BB0100152D00000100000001 /* Assets.xcassets */; };
+		AA0100172D00000100000001 /* bike_skiff.usdz in Resources */ = {isa = PBXBuildFile; fileRef = BB0100172D00000100000001 /* bike_skiff.usdz */; };
+		AA0100182D00000100000001 /* bike_crab.usdz in Resources */ = {isa = PBXBuildFile; fileRef = BB0100182D00000100000001 /* bike_crab.usdz */; };
+		AA0100192D00000100000001 /* bike_barge.usdz in Resources */ = {isa = PBXBuildFile; fileRef = BB0100192D00000100000001 /* bike_barge.usdz */; };
+		AA0100202D00000100000001 /* bike_heron.usdz in Resources */ = {isa = PBXBuildFile; fileRef = BB0100202D00000100000001 /* bike_heron.usdz */; };
+		AA0100212D00000100000001 /* bike_pike.usdz in Resources */ = {isa = PBXBuildFile; fileRef = BB0100212D00000100000001 /* bike_pike.usdz */; };
+		AA0100222D00000100000001 /* bike_gale.usdz in Resources */ = {isa = PBXBuildFile; fileRef = BB0100222D00000100000001 /* bike_gale.usdz */; };
+		AA0100232D00000100000001 /* prop_beach_hut.usdz in Resources */ = {isa = PBXBuildFile; fileRef = BB0100232D00000100000001 /* prop_beach_hut.usdz */; };
+		AA0100242D00000100000001 /* prop_lighthouse.usdz in Resources */ = {isa = PBXBuildFile; fileRef = BB0100242D00000100000001 /* prop_lighthouse.usdz */; };
+		AA0100252D00000100000001 /* prop_palm_tree.usdz in Resources */ = {isa = PBXBuildFile; fileRef = BB0100252D00000100000001 /* prop_palm_tree.usdz */; };
+		AA0100262D00000100000001 /* prop_boulder.usdz in Resources */ = {isa = PBXBuildFile; fileRef = BB0100262D00000100000001 /* prop_boulder.usdz */; };
+		AA0100272D00000100000001 /* prop_cliff.usdz in Resources */ = {isa = PBXBuildFile; fileRef = BB0100272D00000100000001 /* prop_cliff.usdz */; };
+		AA0100282D00000100000001 /* SandDiffuse.jpg in Resources */ = {isa = PBXBuildFile; fileRef = BB0100282D00000100000001 /* SandDiffuse.jpg */; };
+		AA0100292D00000100000001 /* SandNormal.jpg in Resources */ = {isa = PBXBuildFile; fileRef = BB0100292D00000100000001 /* SandNormal.jpg */; };
+		AA0100302D00000100000001 /* SandRoughness.jpg in Resources */ = {isa = PBXBuildFile; fileRef = BB0100302D00000100000001 /* SandRoughness.jpg */; };
+		AA0100312D00000100000001 /* CoastalSky.skybox in Resources */ = {isa = PBXBuildFile; fileRef = BB0100312D00000100000001 /* CoastalSky.skybox */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -42,6 +57,21 @@
 		BB0100142D00000100000001 /* RootContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootContentView.swift; sourceTree = "<group>"; };
 		BB0100152D00000100000001 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		BB0100162D00000100000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		BB0100172D00000100000001 /* bike_skiff.usdz */ = {isa = PBXFileReference; lastKnownFileType = file.usdz; path = bike_skiff.usdz; sourceTree = "<group>"; };
+		BB0100182D00000100000001 /* bike_crab.usdz */ = {isa = PBXFileReference; lastKnownFileType = file.usdz; path = bike_crab.usdz; sourceTree = "<group>"; };
+		BB0100192D00000100000001 /* bike_barge.usdz */ = {isa = PBXFileReference; lastKnownFileType = file.usdz; path = bike_barge.usdz; sourceTree = "<group>"; };
+		BB0100202D00000100000001 /* bike_heron.usdz */ = {isa = PBXFileReference; lastKnownFileType = file.usdz; path = bike_heron.usdz; sourceTree = "<group>"; };
+		BB0100212D00000100000001 /* bike_pike.usdz */ = {isa = PBXFileReference; lastKnownFileType = file.usdz; path = bike_pike.usdz; sourceTree = "<group>"; };
+		BB0100222D00000100000001 /* bike_gale.usdz */ = {isa = PBXFileReference; lastKnownFileType = file.usdz; path = bike_gale.usdz; sourceTree = "<group>"; };
+		BB0100232D00000100000001 /* prop_beach_hut.usdz */ = {isa = PBXFileReference; lastKnownFileType = file.usdz; path = prop_beach_hut.usdz; sourceTree = "<group>"; };
+		BB0100242D00000100000001 /* prop_lighthouse.usdz */ = {isa = PBXFileReference; lastKnownFileType = file.usdz; path = prop_lighthouse.usdz; sourceTree = "<group>"; };
+		BB0100252D00000100000001 /* prop_palm_tree.usdz */ = {isa = PBXFileReference; lastKnownFileType = file.usdz; path = prop_palm_tree.usdz; sourceTree = "<group>"; };
+		BB0100262D00000100000001 /* prop_boulder.usdz */ = {isa = PBXFileReference; lastKnownFileType = file.usdz; path = prop_boulder.usdz; sourceTree = "<group>"; };
+		BB0100272D00000100000001 /* prop_cliff.usdz */ = {isa = PBXFileReference; lastKnownFileType = file.usdz; path = prop_cliff.usdz; sourceTree = "<group>"; };
+		BB0100282D00000100000001 /* SandDiffuse.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = SandDiffuse.jpg; sourceTree = "<group>"; };
+		BB0100292D00000100000001 /* SandNormal.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = SandNormal.jpg; sourceTree = "<group>"; };
+		BB0100302D00000100000001 /* SandRoughness.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = SandRoughness.jpg; sourceTree = "<group>"; };
+		BB0100312D00000100000001 /* CoastalSky.skybox */ = {isa = PBXFileReference; lastKnownFileType = folder; path = CoastalSky.skybox; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -72,6 +102,7 @@
 				DD0100052D00000100000001 /* Scene */,
 				DD0100062D00000100000001 /* Services */,
 				DD0100072D00000100000001 /* UI */,
+				DD0100082D00000100000001 /* Resources */,
 				BB0100152D00000100000001 /* Assets.xcassets */,
 				BB0100162D00000100000001 /* Info.plist */,
 			);
@@ -134,6 +165,44 @@
 			path = UI;
 			sourceTree = "<group>";
 		};
+		DD0100082D00000100000001 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				DD0100092D00000100000001 /* Models */,
+				DD0100102D00000100000001 /* Textures */,
+				BB0100312D00000100000001 /* CoastalSky.skybox */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		DD0100092D00000100000001 /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				BB0100172D00000100000001 /* bike_skiff.usdz */,
+				BB0100182D00000100000001 /* bike_crab.usdz */,
+				BB0100192D00000100000001 /* bike_barge.usdz */,
+				BB0100202D00000100000001 /* bike_heron.usdz */,
+				BB0100212D00000100000001 /* bike_pike.usdz */,
+				BB0100222D00000100000001 /* bike_gale.usdz */,
+				BB0100232D00000100000001 /* prop_beach_hut.usdz */,
+				BB0100242D00000100000001 /* prop_lighthouse.usdz */,
+				BB0100252D00000100000001 /* prop_palm_tree.usdz */,
+				BB0100262D00000100000001 /* prop_boulder.usdz */,
+				BB0100272D00000100000001 /* prop_cliff.usdz */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		DD0100102D00000100000001 /* Textures */ = {
+			isa = PBXGroup;
+			children = (
+				BB0100282D00000100000001 /* SandDiffuse.jpg */,
+				BB0100292D00000100000001 /* SandNormal.jpg */,
+				BB0100302D00000100000001 /* SandRoughness.jpg */,
+			);
+			path = Textures;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -193,6 +262,21 @@
 			buildActionMask = 2147483647;
 			files = (
 				AA0100152D00000100000001 /* Assets.xcassets in Resources */,
+				AA0100172D00000100000001 /* bike_skiff.usdz in Resources */,
+				AA0100182D00000100000001 /* bike_crab.usdz in Resources */,
+				AA0100192D00000100000001 /* bike_barge.usdz in Resources */,
+				AA0100202D00000100000001 /* bike_heron.usdz in Resources */,
+				AA0100212D00000100000001 /* bike_pike.usdz in Resources */,
+				AA0100222D00000100000001 /* bike_gale.usdz in Resources */,
+				AA0100232D00000100000001 /* prop_beach_hut.usdz in Resources */,
+				AA0100242D00000100000001 /* prop_lighthouse.usdz in Resources */,
+				AA0100252D00000100000001 /* prop_palm_tree.usdz in Resources */,
+				AA0100262D00000100000001 /* prop_boulder.usdz in Resources */,
+				AA0100272D00000100000001 /* prop_cliff.usdz in Resources */,
+				AA0100282D00000100000001 /* SandDiffuse.jpg in Resources */,
+				AA0100292D00000100000001 /* SandNormal.jpg in Resources */,
+				AA0100302D00000100000001 /* SandRoughness.jpg in Resources */,
+				AA0100312D00000100000001 /* CoastalSky.skybox in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

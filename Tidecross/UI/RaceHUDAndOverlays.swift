@@ -18,6 +18,53 @@ private struct ShoveClashIcon: View {
     }
 }
 
+/// High-speed radial arcade wind streaks around the screen perimeter (intensifies at high speed & during Surge!).
+private struct SpeedLinesOverlay: View {
+    let speedKmh: Int
+    let surging: Bool
+
+    var body: some View {
+        let speedNorm = max(0.0, min(1.0, Double(speedKmh - 102) / 55.0))
+        let intensity = surging ? 1.0 : speedNorm * 0.72
+        if intensity > 0.03 {
+            TimelineView(.animation) { timeline in
+                let t = timeline.date.timeIntervalSinceReferenceDate
+                Canvas { ctx, size in
+                    drawSpeedLines(in: ctx, size: size, time: t, intensity: intensity, surging: surging)
+                }
+            }
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+        }
+    }
+
+    private func drawSpeedLines(in ctx: GraphicsContext, size: CGSize, time: Double, intensity: Double, surging: Bool) {
+        let cx = size.width * 0.5
+        let cy = size.height * 0.44
+        let outerR = hypot(size.width, size.height) * 0.62
+        let innerBase = min(size.width, size.height) * (surging ? 0.34 : 0.41)
+        let count = surging ? 26 : 18
+
+        for i in 0..<count {
+            let fi = Double(i)
+            let angle = (fi / Double(count)) * .pi * 2.0 + sin(fi * 3.1) * 0.08
+            let phase = (time * (surging ? 6.5 : 4.2) + fi * 0.37).truncatingRemainder(dividingBy: 1.0)
+            let rStart = innerBase + phase * (outerR - innerBase) * 0.52
+            let rEnd = min(outerR, rStart + (surging ? 115.0 : 78.0))
+
+            let cosA = cos(angle)
+            let sinA = sin(angle)
+            var path = Path()
+            path.move(to: CGPoint(x: cx + cosA * rStart, y: cy + sinA * rStart))
+            path.addLine(to: CGPoint(x: cx + cosA * rEnd, y: cy + sinA * rEnd))
+
+            let alpha = intensity * (1.0 - phase) * (surging ? 0.52 : 0.34)
+            let strokeColor: Color = (surging && i % 2 == 0) ? Color(hex: 0x22F5FF) : .white
+            ctx.stroke(path, with: .color(strokeColor.opacity(alpha)), lineWidth: surging ? 2.4 : 1.7)
+        }
+    }
+}
+
 // MARK: - Subway-Surfers-Inspired Live Race HUD
 
 struct RaceHUDView: View {
@@ -33,6 +80,31 @@ struct RaceHUDView: View {
 
     var body: some View {
         ZStack {
+            // Dynamic radial arcade speed lines + Surge cyan rim aura + Super Star / KO edge flash!
+            SpeedLinesOverlay(speedKmh: h.speedKmh, surging: h.surging)
+
+            if h.surging {
+                RadialGradient(
+                    colors: [.clear, .clear, Color(hex: 0x22F5FF).opacity(0.26)],
+                    center: .center,
+                    startRadius: 120,
+                    endRadius: 520
+                )
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+            }
+
+            if h.flashOpacity > 0.01 {
+                RadialGradient(
+                    colors: [.clear, h.flashColor.opacity(h.flashOpacity)],
+                    center: .center,
+                    startRadius: 90,
+                    endRadius: 480
+                )
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+            }
+
             if h.washedOut {
                 Color(hex: 0x06B6D4).opacity(0.40)
                     .ignoresSafeArea()
